@@ -1,47 +1,112 @@
-# WT32-SC01-PLUS-PLATFORMIO
+# Checkpoint Clock
 
-Having the updated ESP32 SC01 display, named WT32-SC01-PLUS which features a parallel driven display and a esp32-s3, I could not find any working examples for it.
-I could find some older SC01 examples for platform.io which worked with the TFT_eSPI grafics library.
-After struggeling to get it working with this parallel display, I found out that some of the display pins on the WT32-SC01-PLUS had a number higher than 31.
-Unfortunately the TFT_eSPI library uses a trick which makes it impossible to use pins numbered above 31...
+A touchscreen flip clock, calendar and countdown timer for the **WT32-SC01-PLUS** (ESP32-S3, 480×320 parallel display), built with [LVGL](https://lvgl.io) 8 and [LovyanGFX](https://github.com/lovyan03/LovyanGFX). The same UI also builds for the desktop with SDL2, so you can develop without the hardware.
 
-Fortunately LovyanGFX library does not have this restriction.
+## Features
 
-## This template is made for easy use in platform.io 
+- **Clock** with software-rendered flip cards. The time is synced over WiFi via NTP at startup and every 12 hours, with timezone and DST settings.
+- **Calendar** screen, shown on a right touch and automatically at each quarter hour.
+- **Countdown timer** with three one-touch choices (the next :00/:30 marks). When it expires, an alarm plays a song through the speaker.
+- **Alarm songs** synthesised on the device (no audio files or SD card needed): Turkish March, Für Elise, The Entertainer, Minute Waltz, Moonlight Sonata 3rd mvt. and Mozart K. 545.
+- **Five themes**: `checkpoint` (default flip clock), `blocks` (falling blocks), `rocks` (drill ship in a rock field), `cheese` (Cheese Chase, a cat-and-mouse maze) and `fractal` (folding triangles).
+- **Settings** for theme, day/night brightness and night hours, alarm volume and song, 12/24 h, DST, timezone and WiFi. Settings persist in NVS.
+- 3D cube-rotation transition between screens.
 
-First of all the WT32-SC01-PLUS is using a custom ESP32-S3 module made by WIRELESS-TAG.
-It has 8Mb FLASH and 2Mb PSRAM. In platform.io the closest esp32-s3 for this is the um_tinys3 board.
-So I used this here, see platform.ini for details
+## Using it
 
-Note that after uploading the firmware, the device is NOT automatically restarted, you have to do this manually (BUG in ESP32 library)
-## This template works together with the squareline editor from lvgl, this is the workflow used
+| Screen | Touch |
+| --- | --- |
+| Clock | left: timer selection; right: calendar |
+| Calendar | any touch (or after 60 s): back to clock |
+| Timer selection | pick a time to start the countdown; X: back; gear: settings |
+| Countdown | cancel to return to the clock |
+| Alarm | touch to stop; otherwise it plays the song twice, then returns to the clock |
 
-When working with the [squareline editor](https://squareline.io/) from lvgl, set the project in squareline to:
-- Arduino, with TFT_eSPI (which we cannot use, but will replace with LovyanGFX in this main.cpp file)
-- 480 x 320, 16 bit display
+Settings are reached from the timer selection screen (gear icon). Picking a theme and pressing Apply saves it and restarts the device.
 
-Export the template project AND export the UI Files
-You will get a project directory with two directories inside, 'ui' and 'libraries'
+## Hardware
 
-From the libraries directory, copy the lv_conf.h to this projects /src/ directory (overwrite the old one)
+- WT32-SC01-PLUS by Wireless-Tag: ESP32-S3, 8 MB flash, 2 MB PSRAM, 480×320 capacitive touch display.
+- Speaker: NS4168 I2S amp on the speaker port (LRCK 35, BCLK 36, DOUT 37).
 
-From the ui directory, copy all files to this projects src/ui/ directory (you can empty the ui directory first if needed)
-The ui.ino file can/should be deleted because this main.cpp files takes over.
+The display uses some pins numbered above 31, which TFT_eSPI can't drive. That's why this project uses LovyanGFX. In PlatformIO the closest board definition is `um_tinys3`; see `platformio.ini`.
 
-Then just build and upload (and manually reset), and the UI should be visible on the screen
+## Building
 
-## Checkpoint clock structure
+Requires [PlatformIO](https://platformio.org/install) (CLI or the VS Code extension).
 
-- `src/app.cpp` – app entry: settings, time source, network + NTP, state machine, 50 ms tick.
-- `src/core/app_state.*` – screen state machine (`TIME_DISPLAY` initial). Navigation is in `next_state()`, cube directions in `routes[]`; register a new screen in the `screens[]` table. Timer expiry and screen timeouts are checked in `app_state_poll()`.
-- `src/core/clock_time.*` – clock: UTC base anchored to the LVGL tick, starting from the system time if it's set (it survives a restart on the ESP32), else build time, until NTP sets it; local time applies the timezone/DST settings (`CLOCK_DEMO_SPEED` fast-forwards it). `time_source_uptime_ms()` is the monotonic timebase for timeouts.
-- `src/core/network.*` – connection status (Connected / Not Connected / Connecting / Failure); backends in `src/platform/network_esp32.cpp` (WiFi) and `network_sdl.cpp` (host network).
-- `src/core/ntp.*` – NTP scheduler: sync once the network is up at startup, then every 12 h; backends in `src/platform/ntp_esp32.cpp` (IDF SNTP) and `ntp_sdl.cpp` (UDP SNTP client).
-- `src/core/countdown.*` – timer to an absolute target time (remaining = target − now), plus the next-:00/:30 calculation.
-- `src/core/sound.*` – alarm sound: a small synth (8 sine voices with a piano-like envelope) playing a song from a note list, so no audio files or SD card. The alarm plays the song picked under Settings → Alarm Song twice, then returns to the clock (or stops on a touch); the Alarm Song and Alarm Volume cards play it while you change them. Songs are `src/assets/song_*.c`, generated by `python3 tools/gen_songs.py` (no dependencies) from the MIDI files in `tools/songs/`, which come from the [Mutopia Project](https://www.mutopiaproject.org): Turkish March, Für Elise, The Entertainer and the Minute Waltz are public domain; the Moonlight Sonata 3rd movement (CC BY-SA 2.5) and Mozart K. 545 1st movement (CC BY-SA 3.0) keep that licence and their credit in their generated files. Append new songs to the end of the list in `gen_songs.py`: the saved setting is an index into it. Audio backends: `src/platform/audio_esp32.cpp` (NS4168 I2S amp on the speaker port: LRCK 35, BCLK 36, DOUT 37) and `audio_sdl.cpp` (desktop speakers).
-- `src/core/settings.*`, `time_format.*` – all user settings incl. WiFi credentials, persisted in NVS on the ESP32 (in memory only on the desktop), and shared time formatting.
-- `src/screens/` – the shared utility screens: timer selection, settings, WiFi config (keyboard). Shared button/screen helpers in `ui_style.*`, coloured from the active theme's palette.
-- `src/themes/` – themes. Each provides a Clock, Calendar and Timer Display (countdown + alarm) `screen_ops` and a `theme_palette` for the shared screens (`flip_style` adds the flip-card hinge lines; optional `accents` give buttons their own colours). `checkpoint/` is the flip-clock theme (default); `blocks/` is a falling-block theme: one engine (`block_clock.*`: characters in a 5×7 block font, falling three- and five-cell pieces placed by a small AI, changed characters knocked out and rebuilt) drives the clock, the calendar (day in the middle, month letters raining into the bottom rows) and the timer (MM:SS stepping every 5 s, then TIME / OVER). Its palette's `accents` colour the shared screens' buttons with the block colours. `rocks/` is a rock-field theme built the same way: one engine (`rock_clock.*`: characters as 7-segment digits / 14-segment letters made of sandstone shards, drifting rocks that bounce off them, and a drill ship that shoots the rocks and reshapes changed characters by shooting off segments, or shattering the character so the new one pops in) drives the clock, the calendar (88 shot down into the day, month letters below) and the timer (MM:SS every 5 s, then TIME / OVER), in earthy stone tones throughout, the ship a mining drill in the drifting rocks' colours and the shared screens brown. `cheese/` (Cheese Chase) is a cat-and-mouse maze theme built the same way: one engine (`cheese_clock.*`: a 40×26 tile maze of brick walls on black, where characters are 5×7 dot-matrix glyphs of cheese wedges in open boxes, or (the calendar day) 7-segment trails of wedges round fixed wall blocks; a mouse steered by a breadth-first search eats the wedges a changed character no longer needs before the new ones fade in, while cats hunt it, each in its own way; a water drop in each corner soaks the cats so the mouse can tag them and send them, dazed, back to their basket; a caught mouse vanishes in a puff of dust and comes back; anything not done 8 s after a change swaps by itself) drives the clock (HH MM as boxed dot-matrix digits in a row), the calendar (88 eaten down to the day, month letters below) and the timer (MM SS every 5 s, then TIME / OVER flashing over the game), with brick-red shared screens. Its sprites are original pixel art drawn as character grids in `tools/gen_cheese_sprites.py`, which writes `src/assets/cheese_sprites.c`. Devices that saved the theme under its old id, `pieman`, open in Cheese Chase. `fractal/` is built the same way without a game: one engine (`tri_clock.*`: characters in a 9×7-cell triangle font (`tri_font.*`, whole triangles and halves) on a lattice that lines up with the background; when a character changes, the triangles it no longer needs fold over an edge onto a neighbour that stays lit, farthest first, then the new ones unfold out of lit neighbours in a ripple, planned breadth-first so each change knows how long it takes and can start just early enough to land on the minute) drives the clock (HH:MM with a colon that turns each second), the calendar (88 folding down into the day, month letters below) and the timer (MM:SS every 5 s, then TIME / OVER). Its background, teal Sierpinski-style triangles inside orange hexagons, is one repeating 160×272 tile (on the characters' own lattice, three hexagons across) drawn by `tools/gen_fractal_bg.py` (needs Pillow) into `src/assets/fractal_bg.c`. The theme id is saved in NVS and read at boot; picking one under Settings → Theme and pressing Apply saves it and restarts the device. To add a theme, write its palette and three screens and list it in `themes[]` in `theme.cpp`. On the desktop, `CHECKPOINT_THEME=blocks ./build_and_run_local.sh` starts in a given theme, and `TEST_ALARM=1 ./build_and_run_local.sh` makes every timer choice go off 15 s after it's picked.
-- `src/widgets/flip_card.*` – flip-clock card with a software-rendered perspective flip; draws straight into LVGL's draw buffer (no per-card pixel memory).
-- `src/widgets/cube_transition.*` – 3D cube-rotation transition used for every screen change (two snapshot buffers, allocated once).
-- `src/assets/` – generated digit/month/letter bitmaps and Oswald LVGL fonts. Regenerate with `python3 tools/gen_digit_glyphs.py` (needs Pillow; font is Oswald, OFL, in `tools/fonts/`).
+### On the device
+
+```sh
+pio run -e WT32-SC01-PLUS -t upload
+pio device monitor
+```
+
+After uploading, the device may not restart by itself (a known ESP32 library bug). Reset it manually.
+
+### On the desktop (SDL2)
+
+```sh
+brew install sdl2          # macOS; install SDL2 dev packages elsewhere
+./build_and_run_local.sh
+```
+
+Desktop-only environment variables:
+
+- `CHECKPOINT_THEME=blocks ./build_and_run_local.sh` starts in a given theme (`checkpoint`, `blocks`, `rocks`, `cheese`, `fractal`).
+- `TEST_ALARM=1 ./build_and_run_local.sh` makes every timer choice go off 15 s after it's picked.
+
+On the desktop, settings are kept in memory only, and the network and NTP use the host's network.
+
+## Project layout
+
+```
+src/
+  main.cpp, main_sdl.cpp   entry points (ESP32 / SDL)
+  app.cpp                  app setup and the 50 ms tick
+  core/                    state machine, clock, countdown, settings, sound, network, NTP, brightness
+  platform/                ESP32 vs. SDL backends for audio, network and NTP
+  screens/                 shared screens: timer selection, settings, WiFi config; UI helpers
+  themes/                  one folder per theme, plus theme.cpp (the theme list)
+  widgets/                 flip card and cube transition
+  assets/                  generated fonts, glyphs, icons, sprites, songs
+tools/                     Python generators for the assets, fonts and MIDI sources
+```
+
+Key pieces:
+
+- **State machine** (`core/app_state.*`): navigation lives in `next_state()`, cube directions in `routes[]`, and screens are registered in the `screens[]` table. Timer expiry and screen timeouts are checked in `app_state_poll()`.
+- **Time** (`core/clock_time.*`): a UTC base anchored to the LVGL tick. It starts from the system time if set, otherwise from build time, until NTP syncs. `CLOCK_DEMO_SPEED` fast-forwards it for testing.
+- **Sound** (`core/sound.*`): a small synth with 8 sine voices and a piano-like envelope that plays a note list.
+- **Settings** (`core/settings.*`): cached in memory, written to NVS on change. The WiFi password is kept private to the network module.
+
+### Themes
+
+Each theme provides a Clock, Calendar and Timer screen (`screen_ops`) and a `theme_palette` that colours the shared screens. The theme id is saved in NVS and read at boot.
+
+- `checkpoint/`: the default flip clock.
+- `blocks/`: characters in a 5×7 block font, rebuilt by falling pieces placed by a small AI.
+- `rocks/`: sandstone-shard 7/14-segment characters; a drill ship shoots segments off to change them.
+- `cheese/`: dot-matrix cheese wedges in a brick maze; a BFS-steered mouse eats them while cats hunt it.- `fractal/`: characters made of triangles that fold and unfold into the next character, over a tiled teal-and-orange hexagon background.
+
+To add a theme, write its palette and three screens and list it in `themes[]` in `src/themes/theme.cpp`.
+
+### Generated assets
+
+The files in `src/assets/` are generated and committed. Regenerate them with:
+
+| Script | Output | Needs |
+| --- | --- | --- |
+| `tools/gen_digit_glyphs.py` | digit, month and letter bitmaps, Oswald LVGL fonts | Pillow |
+| `tools/gen_icons.py` | icons | Pillow |
+| `tools/gen_cheese_sprites.py` | `cheese_sprites.c` | none |
+| `tools/gen_fractal_bg.py` | `fractal_bg.c` | Pillow |
+| `tools/gen_songs.py` | `song_*.c` from `tools/songs/*.mid` | none |
+
+New songs must be appended to the end of the list in `gen_songs.py`, because the saved setting is an index into it.
+
+## Credits and licences
+
+- Font: Oswald (SIL OFL, in `tools/fonts/`).
+- Songs are MIDI files from the [Mutopia Project](https://www.mutopiaproject.org). Turkish March, Für Elise, The Entertainer and the Minute Waltz are public domain. Moonlight Sonata 3rd movement (CC BY-SA 2.5) and Mozart K. 545 1st movement (CC BY-SA 3.0) keep their licences and credits in their generated files.
+- Cheese Chase sprites are original pixel art.
