@@ -1,0 +1,66 @@
+#pragma once
+
+#include <stdint.h>
+
+#define WIFI_SSID_MAX 32
+#define WIFI_PASS_MAX 64
+#define THEME_ID_MAX 15
+
+// User-adjustable settings, shared by every screen. Loaded from persistent storage
+// (ESP32 NVS) once at startup into an in-memory cache; reads never touch storage.
+// The struct initializers are the defaults used when a key has never been stored.
+struct app_settings {
+  uint8_t day_bright = 80;    // backlight %, 0-100
+  uint8_t night_bright = 20;  // backlight %, 0-100
+  uint8_t volume = 60;        // alarm volume %, 0-100
+  uint8_t alarm_song = 1;     // index into songs[] (assets/songs.h); 1 = Fur Elise
+  uint8_t night_start = 22;   // hour, 1-24 (24 = midnight), always 24-hour
+  uint8_t night_end = 6;      // hour, 1-24
+  bool use_24h = false;       // display format only; time is always kept internally as 0-23
+  bool dst = false;
+  int8_t tz_offset = 0;       // hours from UTC, -12..+14
+  char wifi_ssid[WIFI_SSID_MAX + 1] = "";  // the password is kept privately, see settings_wifi_password()
+  char theme[THEME_ID_MAX + 1] = "checkpoint";  // theme id, applied at boot (see themes/theme.h)
+};
+
+#define BRIGHT_MIN 0
+#define BRIGHT_MAX 100
+#define VOLUME_MIN 0
+#define VOLUME_MAX 100
+#define NIGHT_HOUR_MIN 1
+#define NIGHT_HOUR_MAX 24
+#define TZ_MIN (-12)
+#define TZ_MAX 14
+
+// The cached settings. Change them only through the setters below.
+const app_settings &settings(void);
+
+// Reads every setting from storage into the cache (defaults for missing keys).
+void settings_load(void);
+
+// Setters clamp to the valid range, update the cache and write the changed value to
+// storage. Unchanged values are not rewritten.
+void settings_set_day_bright(int pct);
+void settings_set_night_bright(int pct);
+void settings_set_volume(int pct);
+void settings_set_alarm_song(int index);  // clamped to the song list
+void settings_set_night_start(int hour);
+void settings_set_night_end(int hour);
+void settings_set_use_24h(bool use_24h);
+void settings_set_dst(bool dst);
+void settings_set_tz_offset(int hours);
+
+// Saved WiFi credentials. Both strings are truncated to WIFI_SSID_MAX / WIFI_PASS_MAX.
+// The password is not part of app_settings so it doesn't get copied around; only the
+// network module should read it.
+void settings_set_wifi(const char *ssid, const char *pass);
+const char *settings_wifi_password(void);
+
+// Saved theme id, truncated to THEME_ID_MAX. It takes effect at the next boot. The
+// desktop build keeps it in the CHECKPOINT_THEME environment variable, which a restart
+// (an exec of the program) inherits.
+void settings_set_theme(const char *id);
+
+// True if `hour` (0-23) falls in the night period [night_start, night_end), which may
+// wrap past midnight (e.g. 22 -> 6). Equal start and end means no night period.
+bool settings_is_night(int hour);
