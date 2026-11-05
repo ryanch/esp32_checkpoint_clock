@@ -107,6 +107,7 @@ New songs must be appended to the end of the list in `gen_songs.py`, because the
 
 ## Credits and licences
 
+- Started from the [WT32-SC01-PLUS-PLATFORMIO](https://github.com/fritsjan/WT32-SC01-PLUS-PLATFORMIO) template project, which provided the working PlatformIO + LovyanGFX + LVGL setup for this display.
 - Font: Oswald (SIL OFL, in `tools/fonts/`).
 - Songs are MIDI files from the [Mutopia Project](https://www.mutopiaproject.org). Turkish March, Für Elise, The Entertainer and the Minute Waltz are public domain. Moonlight Sonata 3rd movement (CC BY-SA 2.5) and Mozart K. 545 1st movement (CC BY-SA 3.0) keep their licences and credits in their generated files.
 - Cheese Chase sprites are original pixel art.
