@@ -9,7 +9,7 @@ A touchscreen flip clock, calendar and countdown timer for the **WT32-SC01-PLUS*
 - **Countdown timer** with three one-touch choices (the next :00/:30 marks). When it expires, an alarm plays a song through the speaker.
 - **Alarm songs** synthesised on the device (no audio files or SD card needed): Turkish March, Für Elise, The Entertainer, Minute Waltz, Moonlight Sonata 3rd mvt. and Mozart K. 545.
 - **Five themes**: `checkpoint` (default flip clock), `blocks` (falling blocks), `rocks` (drill ship in a rock field), `cheese` (Cheese Chase, a cat-and-mouse maze) and `fractal` (folding triangles).
-- **Notifications** pushed over MQTT (e.g. from Home Assistant): a red dot on the clock when there are unread ones, a paginated list and a detail view with Delete. The last 16 are kept in memory (lost on restart).
+- **Notifications** pushed over MQTT (e.g. from Home Assistant): a red dot on the clock when there are unread ones, a paginated list and a detail view with Delete. Up to four corner statuses show their icon (and a short label) in a corner of the clock face. The last 16 are kept in memory (lost on restart).
 - **Settings** for theme, day/night brightness and night hours, alarm volume and song, 12/24 h, DST, timezone, WiFi and the MQTT broker. Settings persist in NVS.
 - 3D cube-rotation transition between screens.
 
@@ -17,11 +17,11 @@ A touchscreen flip clock, calendar and countdown timer for the **WT32-SC01-PLUS*
 
 | Screen | Touch |
 | --- | --- |
-| Clock | left: timer selection; right: calendar; red dot at the top (when shown): notifications |
-| Notifications | tap a row to read it; arrows: pages; Back: clock (marks the ones you saw as read) |
+| Clock | left: timer selection; right: calendar; red dot at the top (when shown): notifications; a corner icon: that notification |
+| Notifications | tap a row to read it; arrows: pages; Back: where you came from (marks the ones you saw as read) |
 | Notification | Delete removes it; Back: the list |
 | Calendar | any touch (or after 60 s): back to clock |
-| Timer selection | pick a time to start the countdown; X: back; gear: settings |
+| Timer selection | pick a time to start the countdown; X: back; gear: settings; speech bubble: notifications |
 | Countdown | cancel to return to the clock |
 | Alarm | touch to stop; otherwise it plays the song twice, then returns to the clock |
 
@@ -46,6 +46,37 @@ Message format: a single digit for the icon, a space, then the text (up to 100 c
 | 2 | mail | Mail | 7 | wifi | Network |
 | 3 | calendar | Calendar | 8 | battery | Battery |
 | 4 | package | Delivery | 9 | cloud | Weather |
+
+### Corner statuses
+
+For up to four at-a-glance statuses, put a corner number in brackets after the icon digit, and optionally a 1–2 character label in parentheses:
+
+```
+4[0](23) 23 packages at front door
+0[1](?) Error on printer
+3[2](No) There is a no vote.
+8[3] Garage sensor battery is low
+```
+
+Corners: `0` top left, `1` top right, `2` bottom right, `3` bottom left. The clock face shows just the icon in that corner on a black box, with the label (if any) on a white chip at the box's inner corner. The label only appears on the clock face, and only with a corner (`4(23) text` is a plain notification).
+
+- Corner notifications are also in the notifications list. Tapping the corner icon opens the notification, and Back or Delete returns to the clock. The icon goes away once the notification is opened or deleted. Just seeing it in the list doesn't clear it.
+- A new message for a corner replaces the previous one for that corner (the old one is deleted).
+- A corner with no text clears it: `0[1]` deletes whatever corner 1 shows.
+- The red dot is only for notifications without a corner. If every unread notification is a corner status, there's no dot.
+
+### Icon colours
+
+A colour letter in the brackets colours the icon on the clock face, the list and the detail view: after the corner (`0[1r](?) Error on printer`), or on its own for a normal notification (`8[o] Smoke detector battery is low`).
+
+| Letter | Colour | Letter | Colour |
+| --- | --- | --- | --- |
+| r | red | b | blue |
+| o | orange | p | purple |
+| y | yellow | w | white |
+| g | green | | |
+
+Without a letter, corner icons are white and the list and detail view use the theme's colour. An unknown letter makes the whole message plain text, like any malformed prefix.
 
 The fonts are ASCII only: curly quotes, dashes and ellipses are converted, newlines become spaces and other characters (emoji, accents) are dropped.
 

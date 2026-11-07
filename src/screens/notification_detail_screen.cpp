@@ -31,25 +31,34 @@
 #define DELETE_ICON_GAP 10
 
 static uint32_t selected;  // id of the notification shown
+static bool from_clock;    // opened from a corner icon: closing goes back to the clock
 static lv_obj_t *icon, *category, *body, *footer;
 static notify_header header;
 static int footer_min = -1;  // age in minutes the footer shows
 
 bool notification_detail_open(uint32_t id) {
   const uint32_t prev = selected;
+  const bool prev_from_clock = from_clock;
   selected = id;  // read by enter(), which app_state_post() calls
+  from_clock = app_state_current() == STATE_TIME_DISPLAY;
   if (app_state_post(EV_OPEN_NOTIFICATION)) return true;
   selected = prev;
+  from_clock = prev_from_clock;
   return false;
 }
 
+// Back to wherever this was opened from: the list, or the clock face.
+static void close_screen(void) {
+  app_state_post(from_clock ? EV_CLOSE_TO_CLOCK : EV_EXIT);
+}
+
 static void on_back(lv_event_t *) {
-  app_state_post(EV_EXIT);
+  close_screen();
 }
 
 static void on_delete(lv_event_t *) {
   notifications_remove(selected);
-  app_state_post(EV_EXIT);  // if refused (mid-transition), on_time() leaves once it's gone
+  close_screen();  // if refused (mid-transition), on_time() leaves once it's gone
 }
 
 // The footer: "Received 9:39 PM - 2 min ago". Only redrawn when the age changes.
@@ -75,6 +84,7 @@ static void set_body(const char *text) {
 
 static void show(const notification *n) {
   lv_img_set_src(icon, notify_icon(n->icon, true));
+  lv_obj_set_style_img_recolor(icon, notify_icon_color(n->color, ui_highlight_color()), 0);
   char cat[16];
   snprintf(cat, sizeof cat, "%s", notify_category(n->icon));
   for (char *c = cat; *c; c++) *c = (char)toupper((unsigned char)*c);
@@ -132,6 +142,7 @@ static void enter(const clock_time_t *now) {
   const notification *n = notifications_find(selected);
   if (!n) {  // gone already; on_time() goes back to the list
     lv_img_set_src(icon, notify_icon(0, true));
+    lv_obj_set_style_img_recolor(icon, ui_highlight_color(), 0);
     lv_label_set_text(category, "");
     set_body("This notification was removed.");
     lv_label_set_text(footer, "");
@@ -147,7 +158,7 @@ static void on_time(const clock_time_t *now) {
   notify_header_update(&header, now, false);
   const notification *n = notifications_find(selected);
   if (!n) {  // deleted, or pushed out by newer notifications while open
-    app_state_post(EV_EXIT);
+    close_screen();
     return;
   }
   update_footer(n, false);

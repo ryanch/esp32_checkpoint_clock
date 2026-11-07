@@ -26,8 +26,10 @@ enum app_event {
   EV_OPEN_WIFI_CONFIG, // Configure button on the WiFi settings card
   EV_EXIT,            // Exit button on Timer Selection / Settings; Save/Cancel on WiFi / MQTT
                       // config; Back (or Delete) on the notification screens
-  EV_OPEN_NOTIFICATIONS, // unread dot on the Time Display
-  EV_OPEN_NOTIFICATION,  // a row on the notifications list
+  EV_OPEN_NOTIFICATIONS, // unread dot on the Time Display; speech bubble on Timer Selection
+  EV_OPEN_NOTIFICATION,  // a row on the notifications list, or a corner icon on the Time Display
+  EV_CLOSE_TO_CLOCK,     // Back (or Delete) on a notification opened from a corner icon
+  EV_CLOSE_TO_TIMERS,    // Back on the notifications list opened from Timer Selection
   EV_OPEN_MQTT_CONFIG,   // Configure button on the Notifications settings card
   EV_IDLE_TIMEOUT,       // no touch for a while on the notification screens
   EV_CANCEL,          // touch on Timer Display (countdown or alarm)

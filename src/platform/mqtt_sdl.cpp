@@ -25,11 +25,14 @@ static void seed_demo(void) {
   struct demo { long age_s; const char *payload; };
   static const demo demos[] = {  // oldest first, so the newest ends up on top
     {26 * 3600, "9 Rain expected after 4 PM today"},
-    {5 * 3600, "8 Smoke detector battery is low"},
+    {5 * 3600, "8[o] Smoke detector battery is low"},
     {3 * 3600 + 60, "0 Front door opened"},
     {65 * 60, "2 Your package has shipped and arrives Thursday"},
     {14 * 60, "3 Standup moved to 10:30 tomorrow morning"},
     {2 * 60 + 5, "1 Sam: Are we still on for dinner at 7?"},
+    {40 * 60, "4[0](23) 23 packages at front door"},
+    {9 * 60, "8[1y] Garage sensor battery is low"},
+    {30, "0[2g](!) Print complete"},
   };
   const int64_t now = time_source_uptime_ms();
   for (const demo &d : demos) notifications_add_payload_at(d.payload, strlen(d.payload), now - d.age_s * 1000LL);

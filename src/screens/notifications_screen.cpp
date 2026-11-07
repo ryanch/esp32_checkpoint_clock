@@ -42,6 +42,7 @@ static uint32_t row_ids[NOTIFY_PER_PAGE];  // shown in each row; 0 = empty row
 static lv_obj_t *up_btn, *down_btn, *page_label, *empty_label;
 static notify_header header;
 static int page;
+static bool from_timers;  // opened from Timer Selection: Back returns there, not the clock
 static uint32_t drawn_revision;
 static bool drawn;
 
@@ -106,6 +107,7 @@ static void render(void) {
     if (!n) continue;
     note_seen(n->id);
     lv_img_set_src(r.icon, notify_icon(n->icon, false));
+    lv_obj_set_style_img_recolor(r.icon, notify_icon_color(n->color, highlight), 0);
     lv_label_set_text(r.category, notify_category(n->icon));
     lv_obj_set_style_text_color(r.category, n->unread ? highlight : secondary, 0);
     lv_label_set_text(r.message, n->text);
@@ -138,8 +140,12 @@ static void on_page(lv_event_t *e) {
 }
 
 static void on_back(lv_event_t *) {
-  if (!app_state_post(EV_EXIT)) return;
-  for (int i = 0; i < seen_count; i++) notifications_mark_read(seen[i]);
+  if (!app_state_post(from_timers ? EV_CLOSE_TO_TIMERS : EV_EXIT)) return;
+  // Corner statuses stay on the clock face until opened or deleted, not just seen here.
+  for (int i = 0; i < seen_count; i++) {
+    const notification *n = notifications_find(seen[i]);
+    if (n && n->corner < 0) notifications_mark_read(seen[i]);
+  }
   seen_count = 0;
 }
 
@@ -207,11 +213,16 @@ static lv_obj_t *create(void) {
 }
 
 void notifications_screen_open(void) {
-  if (app_state_current() != STATE_TIME_DISPLAY) return;
+  const app_state from = app_state_current();
+  if (from != STATE_TIME_DISPLAY && from != STATE_TIMER_SELECTION) return;
   const int prev_page = page;
+  const bool prev_from_timers = from_timers;
   page = 0;  // read by enter(), which app_state_post() calls
+  from_timers = from == STATE_TIMER_SELECTION;
   seen_count = 0;
-  if (!app_state_post(EV_OPEN_NOTIFICATIONS)) page = prev_page;
+  if (app_state_post(EV_OPEN_NOTIFICATIONS)) return;
+  page = prev_page;
+  from_timers = prev_from_timers;
 }
 
 static void enter(const clock_time_t *now) {

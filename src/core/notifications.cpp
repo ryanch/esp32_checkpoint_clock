@@ -85,26 +85,95 @@ static size_t clean_text(const char *data, size_t len, char *out) {
   return o;
 }
 
+// Icon colour letters (see notify_icon_color()); index + 1 is the stored colour code.
+static const char color_letters[] = "roygbpw";
+static const uint32_t color_hex[] = {
+  0xe5484d,  // r red
+  0xf76b15,  // o orange
+  0xf5d90a,  // y yellow
+  0x46a758,  // g green
+  0x3e8ef7,  // b blue
+  0xa66cf0,  // p purple
+  0xffffff,  // w white
+};
+
+// Parses the optional "<digit>[<corner><colour>](<label>)" prefix, which must be followed
+// by a space or the end of the payload. The brackets hold a corner digit, a colour letter
+// or both. On a match, fills in `n` and returns the prefix length including the space;
+// otherwise returns 0 (the whole payload is text).
+static size_t parse_prefix(const char *data, size_t len, notification *n) {
+  if (len < 1 || data[0] < '0' || data[0] > '9') return 0;
+  size_t i = 1;
+  int8_t corner = -1;
+  uint8_t color = 0;
+  char label[3] = {};
+  if (i < len && data[i] == '[') {
+    i++;
+    if (i < len && data[i] >= '0' && data[i] <= '3') corner = (int8_t)(data[i++] - '0');
+    if (i < len && data[i] != ']') {
+      const char *c = strchr(color_letters, data[i]);
+      if (!c || !*c) return 0;
+      color = (uint8_t)(c - color_letters + 1);
+      i++;
+    }
+    if (i >= len || data[i] != ']' || (corner < 0 && !color)) return 0;
+    i++;
+  }
+  if (i < len && data[i] == '(') {
+    size_t j = i + 1, k = 0;
+    while (j < len && data[j] != ')' && k < 2) {
+      const char c = data[j];
+      if (c <= ' ' || c > '~') return 0;  // printable, no spaces
+      label[k++] = c;
+      j++;
+    }
+    if (k == 0 || j >= len || data[j] != ')') return 0;
+    i = j + 1;
+  }
+  if (i < len && data[i] != ' ') return 0;
+  n->icon = (uint8_t)(data[0] - '0');
+  n->corner = corner;
+  n->color = color;
+  if (corner >= 0) memcpy(n->label, label, sizeof label);  // a label needs a corner
+  return i < len ? i + 1 : i;
+}
+
+// Deletes every notification for corner `c`. Returns whether any were.
+static bool clear_corner(int c) {
+  bool any = false;
+  for (int i = count - 1; i >= 0; i--) {
+    if (items[i].corner != c) continue;
+    memmove(&items[i], &items[i + 1], (count - i - 1) * sizeof(notification));
+    count--;
+    any = true;
+  }
+  if (any) revision++;
+  return any;
+}
+
 bool notifications_add_payload_at(const char *data, size_t len, int64_t received_ms) {
   if (!items) notifications_init();
   if (!items || !data) return false;
 
-  // "<digit> <text>" picks the icon; anything else is all text with the default icon.
-  uint8_t icon = ICON_DEFAULT;
-  if (len >= 1 && data[0] >= '0' && data[0] <= '9' && (len == 1 || data[1] == ' ')) {
-    icon = (uint8_t)(data[0] - '0');
-    data += len == 1 ? 1 : 2;
-    len -= len == 1 ? 1 : 2;
-  }
-
   notification n = {};
+  n.icon = ICON_DEFAULT;
+  n.corner = -1;
+  const size_t skip = parse_prefix(data, len, &n);
+  data += skip;
+  len -= skip;
+
+  // A newer status for a corner replaces the old one, read or not.
+  const bool cleared = n.corner >= 0 && clear_corner(n.corner);
   if (!clean_text(data, len, n.text)) {
+    if (n.corner >= 0) {
+      APP_LOG("notify: corner %d cleared%s", n.corner, cleared ? "" : " (was empty)");
+      return cleared;
+    }
     APP_LOG("notify: ignored a message with no text");
     return false;
   }
   n.id = next_id++;
   n.received_ms = received_ms;
-  n.icon = icon;
   n.unread = true;
 
   if (count == NOTIFY_MAX) count--;  // full: the oldest (last) one makes room
@@ -112,7 +181,9 @@ bool notifications_add_payload_at(const char *data, size_t len, int64_t received
   items[0] = n;
   count++;
   revision++;
-  APP_LOG("notify: [%s] %s", categories[icon], n.text);
+  const char color = n.color ? color_letters[n.color - 1] : '-';
+  if (n.corner >= 0) APP_LOG("notify: [%s, %c, corner %d '%s'] %s", categories[n.icon], color, n.corner, n.label, n.text);
+  else APP_LOG("notify: [%s, %c] %s", categories[n.icon], color, n.text);
   return true;
 }
 
@@ -161,6 +232,19 @@ int notifications_unread_count(void) {
   return n;
 }
 
+int notifications_unread_plain_count(void) {
+  int n = 0;
+  for (int i = 0; i < count; i++) n += items[i].unread && items[i].corner < 0;
+  return n;
+}
+
+const notification *notifications_corner(int c) {
+  for (int i = 0; i < count; i++) {
+    if (items[i].corner == c && items[i].unread) return &items[i];
+  }
+  return NULL;
+}
+
 uint32_t notifications_revision(void) {
   return revision;
 }
@@ -168,6 +252,11 @@ uint32_t notifications_revision(void) {
 const lv_img_dsc_t *notify_icon(uint8_t code, bool large) {
   if (code >= NOTIFY_ICON_COUNT) code = ICON_DEFAULT;
   return large ? notify_icons_48[code] : notify_icons_24[code];
+}
+
+lv_color_t notify_icon_color(uint8_t color, lv_color_t fallback) {
+  const size_t n = sizeof color_hex / sizeof color_hex[0];
+  return color >= 1 && color <= n ? lv_color_hex(color_hex[color - 1]) : fallback;
 }
 
 const char *notify_category(uint8_t code) {

@@ -110,7 +110,7 @@ static void place_corner(lv_obj_t *parent, lv_obj_t *btn, lv_align_t align, int 
   lv_obj_align(btn, align, sx * X_MARGIN, sy * X_MARGIN);
 }
 
-lv_obj_t *ui_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click) {
+lv_obj_t *ui_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click, bool right) {
   lv_obj_t *btn = ui_button(parent, X_SIZE, X_SIZE, &font_oswald_30, "", on_click, NULL);
   lv_obj_t *img = lv_img_create(btn);
   lv_img_set_src(img, icon);
@@ -118,7 +118,8 @@ lv_obj_t *ui_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb
   lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
   lv_obj_center(img);
   lv_obj_move_to_index(img, 1);  // under the hinge, if any (label 0, img 1, hinge 2)
-  place_corner(parent, btn, LV_ALIGN_BOTTOM_LEFT, 1, -1);
+  if (right) place_corner(parent, btn, LV_ALIGN_BOTTOM_RIGHT, -1, -1);
+  else place_corner(parent, btn, LV_ALIGN_BOTTOM_LEFT, 1, -1);
   return btn;
 }
 
