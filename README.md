@@ -18,10 +18,10 @@ A touchscreen flip clock, calendar and countdown timer for the **WT32-SC01-PLUS*
 | Screen | Touch |
 | --- | --- |
 | Clock | left: timer selection; right: calendar; red dot at the top (when shown): notifications; a corner icon: that notification |
-| Notifications | tap a row to read it; arrows: pages; Back: clock (marks the ones you saw as read) |
+| Notifications | tap a row to read it; arrows: pages; Back: where you came from (marks the ones you saw as read) |
 | Notification | Delete removes it; Back: the list |
 | Calendar | any touch (or after 60 s): back to clock |
-| Timer selection | pick a time to start the countdown; X: back; gear: settings |
+| Timer selection | pick a time to start the countdown; X: back; gear: settings; speech bubble: notifications |
 | Countdown | cancel to return to the clock |
 | Alarm | touch to stop; otherwise it plays the song twice, then returns to the clock |
 

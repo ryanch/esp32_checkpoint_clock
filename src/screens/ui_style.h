@@ -29,9 +29,10 @@ lv_obj_t *ui_panel(lv_obj_t *parent, lv_coord_t x, lv_coord_t y, lv_coord_t w, l
 // The "X" close button in the top-right corner, on a ui_panel.
 lv_obj_t *ui_x_button(lv_obj_t *parent, lv_event_cb_t on_click);
 
-// An X-sized button in the bottom-left corner, on a ui_panel, showing an A8 `icon`
-// recoloured to the text colour.
-lv_obj_t *ui_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click);
+// An X-sized button in the bottom-left (or, with `right`, bottom-right) corner, on a
+// ui_panel, showing an A8 `icon` recoloured to the text colour.
+lv_obj_t *ui_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click,
+                         bool right = false);
 
 // A flip-card button showing an up or down triangle.
 lv_obj_t *ui_arrow_button(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, bool up,

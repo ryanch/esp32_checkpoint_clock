@@ -7,8 +7,10 @@
 #include "assets/icons.h"
 #include "core/app_state.h"
 #include "core/countdown.h"
+#include "core/notifications.h"
 #include "core/settings.h"
 #include "core/time_format.h"
+#include "screens/notifications_screen.h"
 #include "screens/ui_style.h"
 
 // Layout for a 480x320 display. Each choice is an hours card and a minutes card with
@@ -20,10 +22,13 @@
 #define CHOICE_COUNT 3
 #define TOUCH_PAD 8  // extra invisible hit area around each card
 
-// Palette accents (themes with accents): X, the three choices left to right, the gear.
+// Palette accents (themes with accents): X, the three choices left to right, the gear,
+// the notifications button.
 #define ACCENT_X 0
 #define ACCENT_CHOICE0 1
 #define ACCENT_GEAR 4
+#define ACCENT_NOTIFY 5
+#define NOTIFY_ICON_MESSAGE 1  // the speech bubble
 
 static lv_obj_t *hour_btns[CHOICE_COUNT];
 static lv_obj_t *min_btns[CHOICE_COUNT];
@@ -85,6 +90,10 @@ static void on_settings(lv_event_t *) {
   app_state_post(EV_OPEN_SETTINGS);
 }
 
+static void on_notifications(lv_event_t *) {
+  notifications_screen_open();
+}
+
 static void on_exit(lv_event_t *) {
   app_state_post(EV_EXIT);
 }
@@ -119,6 +128,7 @@ static lv_obj_t *create(void) {
   }
 
   ui_set_accent(ui_icon_button(scr, &icon_gear, on_settings), ACCENT_GEAR);
+  ui_set_accent(ui_icon_button(scr, notify_icon(NOTIFY_ICON_MESSAGE, true), on_notifications, true), ACCENT_NOTIFY);
   ui_set_accent(ui_x_button(scr, on_exit), ACCENT_X);
   return scr;
 }

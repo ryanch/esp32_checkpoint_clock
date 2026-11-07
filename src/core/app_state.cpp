@@ -63,6 +63,7 @@ static app_state next_state(app_state s, app_event ev) {
     case STATE_NOTIFICATIONS:
       if (ev == EV_OPEN_NOTIFICATION) return STATE_NOTIFICATION_DETAIL;
       if (ev == EV_EXIT || ev == EV_IDLE_TIMEOUT) return STATE_TIME_DISPLAY;
+      if (ev == EV_CLOSE_TO_TIMERS) return STATE_TIMER_SELECTION;
       break;
     case STATE_NOTIFICATION_DETAIL:
       if (ev == EV_EXIT) return STATE_NOTIFICATIONS;
@@ -75,6 +76,7 @@ static app_state next_state(app_state s, app_event ev) {
     case STATE_TIMER_SELECTION:
       if (ev == EV_TIMER_SELECTED) return STATE_TIMER_DISPLAY;
       if (ev == EV_OPEN_SETTINGS) return STATE_SETTINGS;
+      if (ev == EV_OPEN_NOTIFICATIONS) return STATE_NOTIFICATIONS;
       if (ev == EV_EXIT) return STATE_TIME_DISPLAY;
       break;
     case STATE_SETTINGS:
@@ -124,6 +126,9 @@ static const cube_route routes[] = {
   {STATE_NOTIFICATION_DETAIL, STATE_NOTIFICATIONS, CUBE_RIGHT},
   {STATE_NOTIFICATIONS, STATE_TIME_DISPLAY, CUBE_RIGHT},
   {STATE_NOTIFICATION_DETAIL, STATE_TIME_DISPLAY, CUBE_RIGHT},
+  // From Timer Selection they go deeper the Settings' way (right), and back.
+  {STATE_TIMER_SELECTION, STATE_NOTIFICATIONS, CUBE_RIGHT},
+  {STATE_NOTIFICATIONS, STATE_TIMER_SELECTION, CUBE_LEFT},
 };
 
 static cube_dir route_dir(app_state from, app_state to) {
