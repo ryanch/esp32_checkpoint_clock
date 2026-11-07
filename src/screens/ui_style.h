@@ -54,3 +54,15 @@ int ui_random_accent(int avoid);
 
 // Two grey colon dots centred on (x, y), `spacing` apart vertically.
 lv_obj_t *ui_colon(lv_obj_t *parent, lv_coord_t x, lv_coord_t y, lv_coord_t spacing);
+
+// A plain button with the card-face look but no hinge line and no label, for rows and
+// cards that hold several lines of text (a hinge would cut through them).
+lv_obj_t *ui_plain_button(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, lv_event_cb_t on_click,
+                          void *user_data);
+
+// A "< Back" button in the top-left corner.
+lv_obj_t *ui_back_button(lv_obj_t *parent, lv_event_cb_t on_click);
+
+// Highlight colour for icons and labels: the palette's first accent, or teal for themes
+// without accents.
+lv_color_t ui_highlight_color(void);

@@ -52,14 +52,19 @@
 #define LV_MEM_CUSTOM 0
 #if LV_MEM_CUSTOM == 0
     /*Size of the memory available for `lv_mem_alloc()` in bytes (>= 2kB)*/
-    #define LV_MEM_SIZE (48U * 1024U)          /*[bytes]*/
+    /*Every screen is created once and kept, so this must hold all of them at the same time
+     *(about 60-70 kB on the 64-bit desktop, less on the ESP32); the "lvgl mem after ..."
+     *log lines show what is left.*/
+    #define LV_MEM_SIZE (128U * 1024U)          /*[bytes]*/
 
     /*Set an address for the memory pool instead of allocating it as a normal array. Can be in external SRAM too.*/
     #define LV_MEM_ADR 0     /*0: unused*/
     /*Instead of an address give a memory allocator that will be called to get a memory pool for LVGL. E.g. my_malloc*/
     #if LV_MEM_ADR == 0
-        #undef LV_MEM_POOL_INCLUDE
-        #undef LV_MEM_POOL_ALLOC
+        /*Allocated at startup by alloc_large(): in PSRAM on the ESP32, which keeps internal
+         *RAM free for WiFi, MQTT and the DMA draw buffers.*/
+        #define LV_MEM_POOL_INCLUDE "core/mem.h"
+        #define LV_MEM_POOL_ALLOC alloc_large
     #endif
 
 #else       /*LV_MEM_CUSTOM*/

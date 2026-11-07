@@ -5,6 +5,12 @@
 #define WIFI_SSID_MAX 32
 #define WIFI_PASS_MAX 64
 #define THEME_ID_MAX 15
+#define MQTT_HOST_MAX 63
+#define MQTT_TOPIC_MAX 63
+#define MQTT_USER_MAX 32
+#define MQTT_PASS_MAX 64
+#define MQTT_DEFAULT_PORT 1883
+#define MQTT_DEFAULT_TOPIC "checkpoint/notify"
 
 // User-adjustable settings, shared by every screen. Loaded from persistent storage
 // (ESP32 NVS) once at startup into an in-memory cache; reads never touch storage.
@@ -21,6 +27,12 @@ struct app_settings {
   int8_t tz_offset = 0;       // hours from UTC, -12..+14
   char wifi_ssid[WIFI_SSID_MAX + 1] = "";  // the password is kept privately, see settings_wifi_password()
   char theme[THEME_ID_MAX + 1] = "checkpoint";  // theme id, applied at boot (see themes/theme.h)
+  // MQTT broker for notifications (see core/mqtt.h); an empty host turns MQTT off. The
+  // password is kept privately, see settings_mqtt_password().
+  char mqtt_host[MQTT_HOST_MAX + 1] = "";
+  uint16_t mqtt_port = MQTT_DEFAULT_PORT;
+  char mqtt_topic[MQTT_TOPIC_MAX + 1] = MQTT_DEFAULT_TOPIC;
+  char mqtt_user[MQTT_USER_MAX + 1] = "";
 };
 
 #define BRIGHT_MIN 0
@@ -60,6 +72,11 @@ const char *settings_wifi_password(void);
 // desktop build keeps it in the CHECKPOINT_THEME environment variable, which a restart
 // (an exec of the program) inherits.
 void settings_set_theme(const char *id);
+
+// Saved MQTT broker settings, each string truncated to its maximum. A port of 0 becomes
+// the default (1883). Like the WiFi password, the MQTT password is only for the MQTT module.
+void settings_set_mqtt(const char *host, int port, const char *topic, const char *user, const char *pass);
+const char *settings_mqtt_password(void);
 
 // True if `hour` (0-23) falls in the night period [night_start, night_end), which may
 // wrap past midnight (e.g. 22 -> 6). Equal start and end means no night period.

@@ -31,7 +31,7 @@ MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", 
 # Alarm letters, appended to the big digit set (indices 10..); must match timer_screen.cpp.
 ALARM_LETTERS = "TIMEOVR"
 # LVGL text fonts: pixel sizes.
-FONT_SIZES = [15, 30, 52]
+FONT_SIZES = [15, 20, 26, 30, 52]
 SUPERSAMPLE = 4
 
 

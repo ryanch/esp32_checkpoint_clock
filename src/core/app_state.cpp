@@ -4,12 +4,16 @@
 #include "core/log.h"
 #include "core/settings.h"
 #include "core/sound.h"
+#include "screens/mqtt_config_screen.h"
+#include "screens/notification_detail_screen.h"
+#include "screens/notifications_screen.h"
 #include "screens/screen.h"
 #include "screens/settings_screen.h"
 #include "screens/timer_select_screen.h"
 #include "screens/wifi_config_screen.h"
 #include "themes/theme.h"
 #include "widgets/cube_transition.h"
+#include "widgets/notify_badge.h"
 
 // One screen per state, each created once on first use and reused afterwards.
 // Unimplemented screens are NULL: transitions into them are logged and ignored.
@@ -22,17 +26,22 @@ static const screen_ops *screens[STATE_COUNT] = {
   /* STATE_TIMER_DISPLAY   */ NULL,
   /* STATE_SETTINGS        */ &settings_screen,
   /* STATE_WIFI_CONFIG     */ &wifi_config_screen,
+  /* STATE_NOTIFICATIONS   */ &notifications_screen,
+  /* STATE_NOTIFICATION_DETAIL */ &notification_detail_screen,
+  /* STATE_MQTT_CONFIG     */ &mqtt_config_screen,
 };
 static const timer_screen_ops *timer;  // the themed Timer Display, with its alarm hooks
 
 static const char *const state_names[STATE_COUNT] = {
   "TIME_DISPLAY", "DATE_DISPLAY", "TIMER_SELECTION", "TIMER_DISPLAY", "SETTINGS", "WIFI_CONFIG",
+  "NOTIFICATIONS", "NOTIFICATION_DETAIL", "MQTT_CONFIG",
 };
 
 #define DATE_SHOW_MS (60 * 1000LL)
 #define ALARM_PASSES 2          // the alarm plays its song twice, then ends
 #define ALARM_SLACK_MS 10000LL  // ends anyway this long after the song should have
 #define MAX_TIME_STEP_S 120  // larger steps between seconds are clock jumps
+#define NOTIFY_IDLE_MS (2 * 60 * 1000LL)  // notification screens return to the clock after this
 
 static lv_obj_t *screen_objs[STATE_COUNT];
 static app_state current = STATE_TIME_DISPLAY;
@@ -48,6 +57,15 @@ static app_state next_state(app_state s, app_event ev) {
       if (ev == EV_TOUCH_LEFT) return STATE_TIMER_SELECTION;
       if (ev == EV_TOUCH_RIGHT) return STATE_DATE_DISPLAY;
       if (ev == EV_QUARTER_HOUR) return STATE_DATE_DISPLAY;
+      if (ev == EV_OPEN_NOTIFICATIONS) return STATE_NOTIFICATIONS;
+      break;
+    case STATE_NOTIFICATIONS:
+      if (ev == EV_OPEN_NOTIFICATION) return STATE_NOTIFICATION_DETAIL;
+      if (ev == EV_EXIT || ev == EV_IDLE_TIMEOUT) return STATE_TIME_DISPLAY;
+      break;
+    case STATE_NOTIFICATION_DETAIL:
+      if (ev == EV_EXIT) return STATE_NOTIFICATIONS;
+      if (ev == EV_IDLE_TIMEOUT) return STATE_TIME_DISPLAY;
       break;
     case STATE_DATE_DISPLAY:
       if (ev == EV_TOUCH) return STATE_TIME_DISPLAY;
@@ -61,8 +79,10 @@ static app_state next_state(app_state s, app_event ev) {
     case STATE_SETTINGS:
       if (ev == EV_EXIT) return STATE_TIMER_SELECTION;
       if (ev == EV_OPEN_WIFI_CONFIG) return STATE_WIFI_CONFIG;
+      if (ev == EV_OPEN_MQTT_CONFIG) return STATE_MQTT_CONFIG;
       break;
     case STATE_WIFI_CONFIG:
+    case STATE_MQTT_CONFIG:
       if (ev == EV_EXIT) return STATE_SETTINGS;
       break;
     case STATE_TIMER_DISPLAY:
@@ -94,6 +114,14 @@ static const cube_route routes[] = {
   {STATE_SETTINGS, STATE_WIFI_CONFIG, CUBE_RIGHT},
   {STATE_WIFI_CONFIG, STATE_SETTINGS, CUBE_LEFT},
   {STATE_TIMER_DISPLAY, STATE_TIME_DISPLAY, CUBE_LEFT},
+  {STATE_SETTINGS, STATE_MQTT_CONFIG, CUBE_RIGHT},
+  {STATE_MQTT_CONFIG, STATE_SETTINGS, CUBE_LEFT},
+  // Notifications go the Date's way (left) and deeper; backing out turns back.
+  {STATE_TIME_DISPLAY, STATE_NOTIFICATIONS, CUBE_LEFT},
+  {STATE_NOTIFICATIONS, STATE_NOTIFICATION_DETAIL, CUBE_LEFT},
+  {STATE_NOTIFICATION_DETAIL, STATE_NOTIFICATIONS, CUBE_RIGHT},
+  {STATE_NOTIFICATIONS, STATE_TIME_DISPLAY, CUBE_RIGHT},
+  {STATE_NOTIFICATION_DETAIL, STATE_TIME_DISPLAY, CUBE_RIGHT},
 };
 
 static cube_dir route_dir(app_state from, app_state to) {
@@ -107,11 +135,25 @@ static void transition_done(void) {
   transitioning = false;
 }
 
+// Logs how much of LVGL's heap is left, after each screen is built.
+static void log_lvgl_memory(const char *screen) {
+  lv_mem_monitor_t mon;
+  lv_mem_monitor(&mon);
+  APP_LOG("lvgl mem after %s: %u free, %u largest block, %d%% fragmented", screen,
+          (unsigned)mon.free_size, (unsigned)mon.free_biggest_size, mon.frag_pct);
+}
+
 // Makes `s` the active screen, rotating the cube from `prev` if given.
 static void activate(app_state s, const app_state *prev) {
   const screen_ops *ops = screens[s];
-  if (!screen_objs[s]) screen_objs[s] = ops->create();
+  if (!screen_objs[s]) {
+    screen_objs[s] = ops->create();
+    // The unread dot sits on whichever theme's clock face is in use.
+    if (s == STATE_TIME_DISPLAY) notify_badge_attach(screen_objs[s]);
+    log_lvgl_memory(ops->name);
+  }
   ops->enter(&last_time);  // before the snapshot, so the incoming face shows current data
+  if (s == STATE_TIME_DISPLAY) notify_badge_refresh();
   entered_at_ms = time_source_uptime_ms();
 
   if (!prev) {
@@ -169,6 +211,7 @@ static bool crossed_quarter_hour(const clock_time_t *now) {
 void app_state_on_time(const clock_time_t *now) {
   last_time = *now;
   screens[current]->on_time(now);
+  if (current == STATE_TIME_DISPLAY) notify_badge_refresh();
 
   if (crossed_quarter_hour(now)) app_state_post(EV_QUARTER_HOUR);
 }
@@ -195,6 +238,13 @@ void app_state_poll(void) {
       break;
     case STATE_DATE_DISPLAY:
       if (shown_ms >= DATE_SHOW_MS) app_state_post(EV_DATE_TIMEOUT);
+      break;
+    case STATE_NOTIFICATIONS:
+    case STATE_NOTIFICATION_DETAIL:
+      // Don't leave the clock showing a list nobody is looking at. (Doesn't mark anything read.)
+      if (shown_ms >= NOTIFY_IDLE_MS && lv_disp_get_inactive_time(NULL) >= NOTIFY_IDLE_MS) {
+        app_state_post(EV_IDLE_TIMEOUT);
+      }
       break;
     default:
       break;

@@ -7,6 +7,7 @@
 #include "core/app_state.h"
 #include "core/brightness.h"
 #include "core/mem.h"
+#include "core/mqtt.h"
 #include "core/network.h"
 #include "core/settings.h"
 #include "core/sound.h"
@@ -29,7 +30,7 @@
 #define OPTION_W 132    // toggle option buttons
 #define OPTION_H 88
 #define OPTION_GAP 12
-#define WIFI_SSID_Y 50  // WiFi/Theme card: SSID or theme name above the hinge, button below it
+#define WIFI_SSID_Y 50  // WiFi/MQTT/Theme card: SSID, broker or theme name above the hinge, button below it
 #define WIFI_STATUS_Y 104
 #define WIFI_BTN_W 150
 #define WIFI_BTN_H 54
@@ -39,7 +40,7 @@
 #define VOLUME_STEP 10
 #define SONG_NAME_W (CARD_W - 2 * (STEP_MARGIN + STEP_W) - 8)  // between "-" and "+"
 
-enum setting_kind { K_PERCENT, K_VOLUME, K_SONG, K_HOUR, K_TZ, K_TOGGLE, K_LIST, K_WIFI };
+enum setting_kind { K_PERCENT, K_VOLUME, K_SONG, K_HOUR, K_TZ, K_TOGGLE, K_LIST, K_WIFI, K_MQTT };
 
 enum setting_id {
   S_THEME,
@@ -53,6 +54,7 @@ enum setting_id {
   S_DST,
   S_TIMEZONE,
   S_WIFI,
+  S_NOTIFY,
   S_COUNT
 };
 
@@ -74,6 +76,7 @@ static const setting_def defs[S_COUNT] = {
   /* S_DST          */ {"DST", K_TOGGLE, {"On", "Off"}},
   /* S_TIMEZONE     */ {"Timezone", K_TZ, {}},
   /* S_WIFI        */ {"WiFi Settings", K_WIFI, {}},
+  /* S_NOTIFY       */ {"Notifications", K_MQTT, {}},
 };
 
 static lv_obj_t *card;         // live, interactive card face
@@ -81,7 +84,7 @@ static lv_obj_t *title_label;
 static lv_obj_t *value_label;
 static lv_obj_t *step_btns[2];    // [0] = "-", [1] = "+"
 static lv_obj_t *option_btns[2];  // toggle options
-static lv_obj_t *wifi_ssid_label;  // WiFi card
+static lv_obj_t *wifi_ssid_label;  // WiFi and Notifications (MQTT) cards: name, status, Configure
 static lv_obj_t *wifi_status_label;
 static lv_obj_t *wifi_btn;
 static lv_obj_t *apply_btn;    // theme card, shown while a different theme is picked
@@ -149,6 +152,12 @@ static void refresh_value(void) {
       lv_label_set_text(wifi_ssid_label, settings().wifi_ssid[0] ? settings().wifi_ssid : "Not configured");
       lv_label_set_text(wifi_status_label, network_status_text(network_status()));
       break;
+    case K_MQTT:
+      buf[0] = 0;
+      if (settings().mqtt_host[0]) lv_label_set_text_fmt(wifi_ssid_label, "%s:%u", settings().mqtt_host, settings().mqtt_port);
+      else lv_label_set_text(wifi_ssid_label, "No broker");
+      lv_label_set_text(wifi_status_label, mqtt_status_text(mqtt_get_status()));
+      break;
     case K_LIST:
       snprintf(buf, sizeof buf, "%s", theme_at(v).name);
       show_hide(apply_btn, v != theme_index(theme_active().id));
@@ -186,10 +195,11 @@ static void populate(int id) {
     show_hide(option_btns[k], d.kind == K_TOGGLE);
     if (d.kind == K_TOGGLE) ui_button_set_text(option_btns[k], d.options[k]);
   }
-  show_hide(wifi_ssid_label, d.kind == K_WIFI);
-  show_hide(wifi_status_label, d.kind == K_WIFI);
-  show_hide(wifi_btn, d.kind == K_WIFI);
-  show_hide(value_label, d.kind != K_TOGGLE && d.kind != K_WIFI);
+  const bool connection = d.kind == K_WIFI || d.kind == K_MQTT;
+  show_hide(wifi_ssid_label, connection);
+  show_hide(wifi_status_label, connection);
+  show_hide(wifi_btn, connection);
+  show_hide(value_label, d.kind != K_TOGGLE && !connection);
   if (d.kind != K_LIST) show_hide(apply_btn, false);  // refresh_value() decides for the list
   const bool list = d.kind == K_LIST;
   const bool song = d.kind == K_SONG;  // name wraps onto two lines between "-" and "+"
@@ -277,7 +287,7 @@ static void on_down(lv_event_t *) {
 }
 
 static void on_configure(lv_event_t *) {
-  app_state_post(EV_OPEN_WIFI_CONFIG);
+  app_state_post(defs[cur].kind == K_MQTT ? EV_OPEN_MQTT_CONFIG : EV_OPEN_WIFI_CONFIG);
 }
 
 // Saves the picked theme and restarts into it.
@@ -374,9 +384,9 @@ static void leave(void) {
   sound_stop();
 }
 
-// Keeps the WiFi card's status (e.g. Connecting -> Connected) current while it's shown.
+// Keeps the WiFi / MQTT card's status (e.g. Connecting -> Connected) current while it's shown.
 static void on_time(const clock_time_t *) {
-  if (defs[cur].kind == K_WIFI && !flipping) refresh_value();
+  if ((defs[cur].kind == K_WIFI || defs[cur].kind == K_MQTT) && !flipping) refresh_value();
 }
 
 const screen_ops settings_screen = {

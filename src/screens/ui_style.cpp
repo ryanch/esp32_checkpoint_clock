@@ -230,3 +230,70 @@ lv_obj_t *ui_colon(lv_obj_t *parent, lv_coord_t x, lv_coord_t y, lv_coord_t spac
   colon_dot(box, COLON_DOT / 2, COLON_DOT / 2 + spacing);
   return box;
 }
+
+lv_obj_t *ui_plain_button(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, lv_event_cb_t on_click,
+                          void *user_data) {
+  init_styles();
+  lv_obj_t *btn = lv_btn_create(parent);
+  lv_obj_remove_style_all(btn);
+  lv_obj_add_style(btn, &btn_style, 0);
+  lv_obj_add_style(btn, &btn_pressed_style, LV_STATE_PRESSED);
+  lv_obj_set_style_radius(btn, PANEL_RADIUS, 0);
+  lv_obj_set_size(btn, w, h);
+  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  if (on_click) lv_obj_add_event_cb(btn, on_click, LV_EVENT_CLICKED, user_data);
+  else lv_obj_clear_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+  return btn;
+}
+
+#define BACK_W 100
+#define BACK_H 44
+#define BACK_MARGIN 12
+#define CHEVRON_X 20  // chevron tip, from the button's left edge
+#define CHEVRON_H 14
+#define CHEVRON_W 7
+#define CHEVRON_LINE 3
+
+// Draws the Back button's "<" chevron in the label colour.
+static void chevron_draw_cb(lv_event_t *e) {
+  lv_obj_t *btn = lv_event_get_target(e);
+  const lv_coord_t x = btn->coords.x1 + CHEVRON_X;
+  const lv_coord_t cy = (btn->coords.y1 + btn->coords.y2) / 2;
+  lv_draw_line_dsc_t dsc;
+  lv_draw_line_dsc_init(&dsc);
+  dsc.color = lv_obj_get_style_text_color(btn, LV_PART_MAIN);
+  dsc.width = CHEVRON_LINE;
+  dsc.round_start = dsc.round_end = 1;
+  const lv_point_t tip = {x, cy};
+  const lv_point_t top = {(lv_coord_t)(x + CHEVRON_W), (lv_coord_t)(cy - CHEVRON_H / 2)};
+  const lv_point_t bottom = {(lv_coord_t)(x + CHEVRON_W), (lv_coord_t)(cy + CHEVRON_H / 2)};
+  lv_draw_line(lv_event_get_draw_ctx(e), &dsc, &top, &tip);
+  lv_draw_line(lv_event_get_draw_ctx(e), &dsc, &tip, &bottom);
+}
+
+// No hinge: across a word it would read as a strikethrough.
+lv_obj_t *ui_back_button(lv_obj_t *parent, lv_event_cb_t on_click) {
+  lv_obj_t *btn = ui_plain_button(parent, BACK_W, BACK_H, on_click, NULL);
+  lv_obj_set_pos(btn, BACK_MARGIN, BACK_MARGIN - 2);
+  lv_obj_t *label = lv_label_create(btn);
+  lv_obj_set_style_text_font(label, &font_oswald_20, 0);
+  lv_label_set_text(label, "Back");
+  lv_obj_align(label, LV_ALIGN_CENTER, CHEVRON_W + 2, 0);
+  lv_obj_add_event_cb(btn, chevron_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
+  return btn;
+}
+
+#define HIGHLIGHT_DEFAULT 0x2dd4bf  // teal
+#define HIGHLIGHT_MIN_CONTRAST 60   // luma difference from the card face, 0-255
+
+static uint32_t luma(uint32_t hex) {
+  return (((hex >> 16) & 0xff) * 299 + ((hex >> 8) & 0xff) * 587 + (hex & 0xff) * 114) / 1000;
+}
+
+lv_color_t ui_highlight_color(void) {
+  const theme_palette &p = theme_palette_active();
+  const uint32_t h = p.accent_count ? p.accents[0] : HIGHLIGHT_DEFAULT;
+  // Too close to the card face to read (e.g. teal on the blocks theme's steel blue): use the text colour.
+  const int diff = (int)luma(h) - (int)luma(p.button);
+  return lv_color_hex(diff >= HIGHLIGHT_MIN_CONTRAST || diff <= -HIGHLIGHT_MIN_CONTRAST ? h : p.text);
+}
