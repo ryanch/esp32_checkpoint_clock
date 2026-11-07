@@ -7,5 +7,6 @@
 // Delete button. Opening it marks the notification read.
 extern const screen_ops notification_detail_screen;
 
-// Shows notification `id` (from the list). Returns false if the screen didn't change.
+// Shows notification `id` (from the list, or a corner icon on the clock face; Back returns
+// there). Returns false if the screen didn't change.
 bool notification_detail_open(uint32_t id);

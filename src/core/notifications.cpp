@@ -85,26 +85,73 @@ static size_t clean_text(const char *data, size_t len, char *out) {
   return o;
 }
 
+// Parses the optional "<digit>[<corner>](<label>)" prefix, which must be followed by a
+// space or the end of the payload. On a match, fills in `n` and returns the prefix length
+// including the space; otherwise returns 0 (the whole payload is text).
+static size_t parse_prefix(const char *data, size_t len, notification *n) {
+  if (len < 1 || data[0] < '0' || data[0] > '9') return 0;
+  size_t i = 1;
+  int8_t corner = -1;
+  char label[3] = {};
+  if (i < len && data[i] == '[') {
+    if (i + 2 >= len || data[i + 1] < '0' || data[i + 1] > '3' || data[i + 2] != ']') return 0;
+    corner = (int8_t)(data[i + 1] - '0');
+    i += 3;
+  }
+  if (i < len && data[i] == '(') {
+    size_t j = i + 1, k = 0;
+    while (j < len && data[j] != ')' && k < 2) {
+      const char c = data[j];
+      if (c <= ' ' || c > '~') return 0;  // printable, no spaces
+      label[k++] = c;
+      j++;
+    }
+    if (k == 0 || j >= len || data[j] != ')') return 0;
+    i = j + 1;
+  }
+  if (i < len && data[i] != ' ') return 0;
+  n->icon = (uint8_t)(data[0] - '0');
+  n->corner = corner;
+  if (corner >= 0) memcpy(n->label, label, sizeof label);  // a label needs a corner
+  return i < len ? i + 1 : i;
+}
+
+// Deletes every notification for corner `c`. Returns whether any were.
+static bool clear_corner(int c) {
+  bool any = false;
+  for (int i = count - 1; i >= 0; i--) {
+    if (items[i].corner != c) continue;
+    memmove(&items[i], &items[i + 1], (count - i - 1) * sizeof(notification));
+    count--;
+    any = true;
+  }
+  if (any) revision++;
+  return any;
+}
+
 bool notifications_add_payload_at(const char *data, size_t len, int64_t received_ms) {
   if (!items) notifications_init();
   if (!items || !data) return false;
 
-  // "<digit> <text>" picks the icon; anything else is all text with the default icon.
-  uint8_t icon = ICON_DEFAULT;
-  if (len >= 1 && data[0] >= '0' && data[0] <= '9' && (len == 1 || data[1] == ' ')) {
-    icon = (uint8_t)(data[0] - '0');
-    data += len == 1 ? 1 : 2;
-    len -= len == 1 ? 1 : 2;
-  }
-
   notification n = {};
+  n.icon = ICON_DEFAULT;
+  n.corner = -1;
+  const size_t skip = parse_prefix(data, len, &n);
+  data += skip;
+  len -= skip;
+
+  // A newer status for a corner replaces the old one, read or not.
+  const bool cleared = n.corner >= 0 && clear_corner(n.corner);
   if (!clean_text(data, len, n.text)) {
+    if (n.corner >= 0) {
+      APP_LOG("notify: corner %d cleared%s", n.corner, cleared ? "" : " (was empty)");
+      return cleared;
+    }
     APP_LOG("notify: ignored a message with no text");
     return false;
   }
   n.id = next_id++;
   n.received_ms = received_ms;
-  n.icon = icon;
   n.unread = true;
 
   if (count == NOTIFY_MAX) count--;  // full: the oldest (last) one makes room
@@ -112,7 +159,8 @@ bool notifications_add_payload_at(const char *data, size_t len, int64_t received
   items[0] = n;
   count++;
   revision++;
-  APP_LOG("notify: [%s] %s", categories[icon], n.text);
+  if (n.corner >= 0) APP_LOG("notify: [%s, corner %d '%s'] %s", categories[n.icon], n.corner, n.label, n.text);
+  else APP_LOG("notify: [%s] %s", categories[n.icon], n.text);
   return true;
 }
 
@@ -159,6 +207,19 @@ int notifications_unread_count(void) {
   int n = 0;
   for (int i = 0; i < count; i++) n += items[i].unread;
   return n;
+}
+
+int notifications_unread_plain_count(void) {
+  int n = 0;
+  for (int i = 0; i < count; i++) n += items[i].unread && items[i].corner < 0;
+  return n;
+}
+
+const notification *notifications_corner(int c) {
+  for (int i = 0; i < count; i++) {
+    if (items[i].corner == c && items[i].unread) return &items[i];
+  }
+  return NULL;
 }
 
 uint32_t notifications_revision(void) {

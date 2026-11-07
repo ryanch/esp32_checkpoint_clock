@@ -139,7 +139,11 @@ static void on_page(lv_event_t *e) {
 
 static void on_back(lv_event_t *) {
   if (!app_state_post(EV_EXIT)) return;
-  for (int i = 0; i < seen_count; i++) notifications_mark_read(seen[i]);
+  // Corner statuses stay on the clock face until opened or deleted, not just seen here.
+  for (int i = 0; i < seen_count; i++) {
+    const notification *n = notifications_find(seen[i]);
+    if (n && n->corner < 0) notifications_mark_read(seen[i]);
+  }
   seen_count = 0;
 }
 

@@ -58,6 +58,7 @@ static app_state next_state(app_state s, app_event ev) {
       if (ev == EV_TOUCH_RIGHT) return STATE_DATE_DISPLAY;
       if (ev == EV_QUARTER_HOUR) return STATE_DATE_DISPLAY;
       if (ev == EV_OPEN_NOTIFICATIONS) return STATE_NOTIFICATIONS;
+      if (ev == EV_OPEN_NOTIFICATION) return STATE_NOTIFICATION_DETAIL;  // a corner icon
       break;
     case STATE_NOTIFICATIONS:
       if (ev == EV_OPEN_NOTIFICATION) return STATE_NOTIFICATION_DETAIL;
@@ -65,7 +66,7 @@ static app_state next_state(app_state s, app_event ev) {
       break;
     case STATE_NOTIFICATION_DETAIL:
       if (ev == EV_EXIT) return STATE_NOTIFICATIONS;
-      if (ev == EV_IDLE_TIMEOUT) return STATE_TIME_DISPLAY;
+      if (ev == EV_CLOSE_TO_CLOCK || ev == EV_IDLE_TIMEOUT) return STATE_TIME_DISPLAY;
       break;
     case STATE_DATE_DISPLAY:
       if (ev == EV_TOUCH) return STATE_TIME_DISPLAY;
@@ -118,6 +119,7 @@ static const cube_route routes[] = {
   {STATE_MQTT_CONFIG, STATE_SETTINGS, CUBE_LEFT},
   // Notifications go the Date's way (left) and deeper; backing out turns back.
   {STATE_TIME_DISPLAY, STATE_NOTIFICATIONS, CUBE_LEFT},
+  {STATE_TIME_DISPLAY, STATE_NOTIFICATION_DETAIL, CUBE_LEFT},
   {STATE_NOTIFICATIONS, STATE_NOTIFICATION_DETAIL, CUBE_LEFT},
   {STATE_NOTIFICATION_DETAIL, STATE_NOTIFICATIONS, CUBE_RIGHT},
   {STATE_NOTIFICATIONS, STATE_TIME_DISPLAY, CUBE_RIGHT},
@@ -148,7 +150,7 @@ static void activate(app_state s, const app_state *prev) {
   const screen_ops *ops = screens[s];
   if (!screen_objs[s]) {
     screen_objs[s] = ops->create();
-    // The unread dot sits on whichever theme's clock face is in use.
+    // The unread dot and corner icons sit on whichever theme's clock face is in use.
     if (s == STATE_TIME_DISPLAY) notify_badge_attach(screen_objs[s]);
     log_lvgl_memory(ops->name);
   }

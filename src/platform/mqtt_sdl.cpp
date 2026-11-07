@@ -30,6 +30,9 @@ static void seed_demo(void) {
     {65 * 60, "2 Your package has shipped and arrives Thursday"},
     {14 * 60, "3 Standup moved to 10:30 tomorrow morning"},
     {2 * 60 + 5, "1 Sam: Are we still on for dinner at 7?"},
+    {40 * 60, "4[0](23) 23 packages at front door"},
+    {9 * 60, "8[1] Garage sensor battery is low"},
+    {30, "0[2](!) Print complete"},
   };
   const int64_t now = time_source_uptime_ms();
   for (const demo &d : demos) notifications_add_payload_at(d.payload, strlen(d.payload), now - d.age_s * 1000LL);
