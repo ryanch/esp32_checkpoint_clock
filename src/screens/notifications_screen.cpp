@@ -185,9 +185,9 @@ static lv_obj_t *create(void) {
   for (int i = 0; i < NOTIFY_PER_PAGE; i++) make_row(scr, i);
 
   const lv_coord_t rows_h = NOTIFY_PER_PAGE * ROW_H + (NOTIFY_PER_PAGE - 1) * ROW_GAP;
-  up_btn = ui_arrow_button(scr, NAV_W, ARROW_H, true, on_page, NULL);
+  up_btn = ui_plain_arrow_button(scr, NAV_W, ARROW_H, true, on_page, NULL);
   lv_obj_set_pos(up_btn, NAV_X, ROW_Y);
-  down_btn = ui_arrow_button(scr, NAV_W, ARROW_H, false, on_page, (void *)1);
+  down_btn = ui_plain_arrow_button(scr, NAV_W, ARROW_H, false, on_page, (void *)1);
   lv_obj_set_pos(down_btn, NAV_X, ROW_Y + rows_h - ARROW_H);
 
   page_label = lv_label_create(scr);

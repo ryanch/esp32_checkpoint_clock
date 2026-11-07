@@ -246,6 +246,13 @@ lv_obj_t *ui_plain_button(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, lv_event
   return btn;
 }
 
+lv_obj_t *ui_plain_arrow_button(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, bool up,
+                                lv_event_cb_t on_click, void *user_data) {
+  lv_obj_t *btn = ui_plain_button(parent, w, h, on_click, user_data);
+  lv_obj_add_event_cb(btn, arrow_draw_cb, LV_EVENT_DRAW_MAIN, up ? (void *)1 : NULL);
+  return btn;
+}
+
 #define BACK_W 100
 #define BACK_H 44
 #define BACK_MARGIN 12

@@ -9,12 +9,16 @@
 
 #include <Arduino.h>
 #include <atomic>
+#include <errno.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 #include <esp_mac.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "esp_tls_errors.h"
 #include "mqtt_client.h"
 #include "core/mqtt.h"
 #include "core/notifications.h"
@@ -25,6 +29,8 @@
 #define WORKER_STACK 4096
 #define WORKER_PRIO 1
 #define WORKER_CORE 0  // with WiFi, away from the LVGL loop on core 1
+#define STATUS_ICON '7'          // wifi icon ("Network") for the clock's own MQTT messages
+#define MAX_ERRORS_PER_OUTAGE 3  // distinct error notifications until the next connection
 
 struct inbox_item {
   uint16_t len;
@@ -46,6 +52,83 @@ static esp_mqtt_client_handle_t client;
 static mqtt_config active;
 static char client_id[32];
 
+// Connection problems are shown as notifications, so the full text can be read on the
+// detail screen. Touched only by the esp-mqtt task (and by the worker while no client runs).
+static char last_error[MQTT_PAYLOAD_MAX];  // last one reported; the same error repeats on every retry
+static int errors_reported;                // since the last successful connection
+
+// Queues a message from the clock itself, as if the broker had sent it.
+static void post_local(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void post_local(const char *fmt, ...) {
+  inbox_item item;
+  char text[MQTT_PAYLOAD_MAX];
+  va_list args;
+  va_start(args, fmt);
+  vsnprintf(text, sizeof text, fmt, args);
+  va_end(args);
+  const int n = snprintf(item.data, sizeof item.data, "%c MQTT: %s", STATUS_ICON, text);
+  item.len = (uint16_t)(n < (int)sizeof item.data ? n : (int)sizeof item.data - 1);
+  if (xQueueSend(inbox, &item, 0) != pdTRUE) dropped++;
+}
+
+// Explains a failed connection in plain words, with the codes for anything unusual.
+static void describe_error(const esp_mqtt_error_codes_t *err, char *buf, size_t size) {
+  const char *h = active.host;
+  const unsigned p = active.port;
+  if (!err) {
+    snprintf(buf, size, "Unknown error with %s:%u.", h, p);
+    return;
+  }
+  if (err->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED) {
+    switch (err->connect_return_code) {
+      case MQTT_CONNECTION_REFUSE_BAD_USERNAME:
+      case MQTT_CONNECTION_REFUSE_NOT_AUTHORIZED:
+        snprintf(buf, size, "%s:%u refused the login. Check the user and password.", h, p);
+        return;
+      case MQTT_CONNECTION_REFUSE_PROTOCOL:
+        snprintf(buf, size, "%s:%u refused the protocol (the clock speaks MQTT 3.1.1).", h, p);
+        return;
+      case MQTT_CONNECTION_REFUSE_ID_REJECTED:
+        snprintf(buf, size, "%s:%u rejected the client ID %s.", h, p, client_id);
+        return;
+      case MQTT_CONNECTION_REFUSE_SERVER_UNAVAILABLE:
+        snprintf(buf, size, "%s:%u says the MQTT service is unavailable.", h, p);
+        return;
+      default:
+        snprintf(buf, size, "%s:%u refused the connection (code %d).", h, p, (int)err->connect_return_code);
+        return;
+    }
+  }
+  if (err->error_type == MQTT_ERROR_TYPE_TCP_TRANSPORT) {
+    const int e = err->esp_transport_sock_errno;
+    if (err->esp_tls_last_esp_err == ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME) {
+      snprintf(buf, size, "Can't find host \"%s\". Check the host name or use its IP address.", h);
+    } else if (e == ECONNREFUSED) {
+      snprintf(buf, size, "%s:%u refused the connection. Is the broker running on that port?", h, p);
+    } else if (e == EHOSTUNREACH || e == ENETUNREACH) {
+      snprintf(buf, size, "Can't reach %s. Is it on the same network as the clock?", h);
+    } else if (e == ETIMEDOUT || e == EAGAIN || err->esp_tls_last_esp_err == ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT) {
+      snprintf(buf, size, "No answer from %s:%u. Check the host, port and its firewall.", h, p);
+    } else if (e == ECONNRESET || e == ENOTCONN) {
+      snprintf(buf, size, "%s:%u closed the connection.", h, p);
+    } else {
+      snprintf(buf, size, "Can't connect to %s:%u (error 0x%x, errno %d).", h, p,
+               (unsigned)err->esp_tls_last_esp_err, e);
+    }
+    return;
+  }
+  snprintf(buf, size, "Error with %s:%u (type %d).", h, p, (int)err->error_type);
+}
+
+static void report_error(const esp_mqtt_error_codes_t *err) {
+  char text[MQTT_PAYLOAD_MAX];
+  describe_error(err, text, sizeof text);
+  if (strcmp(text, last_error) == 0 || errors_reported >= MAX_ERRORS_PER_OUTAGE) return;
+  strncpy(last_error, text, sizeof last_error - 1);
+  errors_reported++;
+  post_local("%s", text);
+}
+
 static void on_event(void *, esp_event_base_t, int32_t, void *event_data) {
   const esp_mqtt_event_handle_t e = (esp_mqtt_event_handle_t)event_data;
   switch (e->event_id) {
@@ -57,7 +140,12 @@ static void on_event(void *, esp_event_base_t, int32_t, void *event_data) {
       break;
     case MQTT_EVENT_CONNECTED:
       status = MQTT_CONNECTED;
-      esp_mqtt_client_subscribe(e->client, active.topic, 1);
+      if (errors_reported) post_local("Connected to %s:%u.", active.host, (unsigned)active.port);
+      errors_reported = 0;
+      last_error[0] = 0;
+      if (esp_mqtt_client_subscribe(e->client, active.topic, 1) < 0) {
+        post_local("Connected, but couldn't subscribe to \"%s\".", active.topic);
+      }
       break;
     case MQTT_EVENT_ERROR:
       if (e->error_handle && e->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED &&
@@ -67,6 +155,7 @@ static void on_event(void *, esp_event_base_t, int32_t, void *event_data) {
       } else {
         status = MQTT_ERROR;
       }
+      report_error(e->error_handle);
       break;
     case MQTT_EVENT_DATA: {
       // Keep only the first fragment of a long message (it gets truncated anyway), and
@@ -91,6 +180,8 @@ static void restart_client(void) {
   xSemaphoreTake(pending_lock, portMAX_DELAY);
   active = pending;
   xSemaphoreGive(pending_lock);
+  last_error[0] = 0;  // new settings: report their errors afresh
+  errors_reported = 0;
   if (!active.host[0]) return;
 
   status = MQTT_CONNECTING;

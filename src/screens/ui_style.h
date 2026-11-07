@@ -60,6 +60,10 @@ lv_obj_t *ui_colon(lv_obj_t *parent, lv_coord_t x, lv_coord_t y, lv_coord_t spac
 lv_obj_t *ui_plain_button(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, lv_event_cb_t on_click,
                           void *user_data);
 
+// ui_arrow_button without the hinge line, matching ui_plain_button.
+lv_obj_t *ui_plain_arrow_button(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, bool up,
+                                lv_event_cb_t on_click, void *user_data);
+
 // A "< Back" button in the top-left corner.
 lv_obj_t *ui_back_button(lv_obj_t *parent, lv_event_cb_t on_click);
 
