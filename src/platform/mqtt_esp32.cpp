@@ -20,6 +20,7 @@
 #include "freertos/task.h"
 #include "esp_tls_errors.h"
 #include "mqtt_client.h"
+#include "core/log.h"
 #include "core/mqtt.h"
 #include "core/notifications.h"
 
@@ -56,6 +57,8 @@ static char client_id[32];
 // detail screen. Touched only by the esp-mqtt task (and by the worker while no client runs).
 static char last_error[MQTT_PAYLOAD_MAX];  // last one reported; the same error repeats on every retry
 static int errors_reported;                // since the last successful connection
+static bool session_up;                    // the broker accepted the current connection (CONNACK)
+static bool attempt_failed;                // an error event came during the current attempt
 
 // Queues a message from the clock itself, as if the broker had sent it.
 static void post_local(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -103,14 +106,22 @@ static void describe_error(const esp_mqtt_error_codes_t *err, char *buf, size_t 
     const int e = err->esp_transport_sock_errno;
     if (err->esp_tls_last_esp_err == ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME) {
       snprintf(buf, size, "Can't find host \"%s\". Check the host name or use its IP address.", h);
-    } else if (e == ECONNREFUSED) {
+    } else if (e == ECONNREFUSED ||
+               (e == ECONNRESET && err->esp_tls_last_esp_err == ESP_ERR_ESP_TLS_FAILED_CONNECT_TO_HOST)) {
+      // Nothing listening on the port: lwIP reports the host's reset during connect() as
+      // ECONNRESET rather than ECONNREFUSED.
       snprintf(buf, size, "%s:%u refused the connection. Is the broker running on that port?", h, p);
     } else if (e == EHOSTUNREACH || e == ENETUNREACH) {
       snprintf(buf, size, "Can't reach %s. Is it on the same network as the clock?", h);
     } else if (e == ETIMEDOUT || e == EAGAIN || err->esp_tls_last_esp_err == ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT) {
       snprintf(buf, size, "No answer from %s:%u. Check the host, port and its firewall.", h, p);
     } else if (e == ECONNRESET || e == ENOTCONN) {
-      snprintf(buf, size, "%s:%u closed the connection.", h, p);
+      // The TCP connection worked, so host, port and firewall are fine; the broker's log says why.
+      if (session_up) {
+        snprintf(buf, size, "%s:%u dropped the connection after login (errno %d). See the broker log.", h, p, e);
+      } else {
+        snprintf(buf, size, "%s:%u hung up during login (errno %d). Is it a plain MQTT port?", h, p, e);
+      }
     } else {
       snprintf(buf, size, "Can't connect to %s:%u (error 0x%x, errno %d).", h, p,
                (unsigned)err->esp_tls_last_esp_err, e);
@@ -120,25 +131,70 @@ static void describe_error(const esp_mqtt_error_codes_t *err, char *buf, size_t 
   snprintf(buf, size, "Error with %s:%u (type %d).", h, p, (int)err->error_type);
 }
 
-static void report_error(const esp_mqtt_error_codes_t *err) {
-  char text[MQTT_PAYLOAD_MAX];
-  describe_error(err, text, sizeof text);
+static void report_text(const char *text) {
   if (strcmp(text, last_error) == 0 || errors_reported >= MAX_ERRORS_PER_OUTAGE) return;
   strncpy(last_error, text, sizeof last_error - 1);
   errors_reported++;
   post_local("%s", text);
 }
 
+static void report_error(const esp_mqtt_error_codes_t *err) {
+  char text[MQTT_PAYLOAD_MAX];
+  describe_error(err, text, sizeof text);
+  report_text(text);
+}
+
+// Serial log of the client's events, to diagnose connection problems. (Serial is
+// thread-safe; these are a few lines per connection attempt.)
+static void log_event(const esp_mqtt_event_handle_t e) {
+  switch (e->event_id) {
+    case MQTT_EVENT_BEFORE_CONNECT: APP_LOG("mqtt: connecting to %s:%u", active.host, (unsigned)active.port); break;
+    case MQTT_EVENT_CONNECTED: APP_LOG("mqtt: connected, subscribing to %s", active.topic); break;
+    case MQTT_EVENT_SUBSCRIBED: APP_LOG("mqtt: subscribed"); break;
+    case MQTT_EVENT_DISCONNECTED: APP_LOG("mqtt: disconnected"); break;
+    case MQTT_EVENT_ERROR:
+      if (e->error_handle) {
+        APP_LOG("mqtt: error type %d, connect code %d, esp-tls 0x%x, errno %d", (int)e->error_handle->error_type,
+                (int)e->error_handle->connect_return_code, (unsigned)e->error_handle->esp_tls_last_esp_err,
+                e->error_handle->esp_transport_sock_errno);
+      } else {
+        APP_LOG("mqtt: error (no details)");
+      }
+      break;
+    case MQTT_EVENT_DATA:
+      if (e->current_data_offset == 0) APP_LOG("mqtt: message, %d bytes%s", e->total_data_len, e->retain ? " (retained, ignored)" : "");
+      break;
+    default: break;
+  }
+}
+
 static void on_event(void *, esp_event_base_t, int32_t, void *event_data) {
   const esp_mqtt_event_handle_t e = (esp_mqtt_event_handle_t)event_data;
+  log_event(e);
   switch (e->event_id) {
     // A failure stays shown through the retries until a connection succeeds, rather than
     // flickering back to "Connecting" every reconnect attempt.
     case MQTT_EVENT_BEFORE_CONNECT:
-    case MQTT_EVENT_DISCONNECTED:  // auto-reconnect is on
+      session_up = false;
+      attempt_failed = false;
       if (status != MQTT_LOGIN_FAILED && status != MQTT_ERROR) status = MQTT_CONNECTING;
       break;
+    case MQTT_EVENT_DISCONNECTED:  // auto-reconnect is on
+      if (!session_up && !attempt_failed) {
+        // The attempt ended without an error event: in this esp-mqtt version that's a
+        // connect timeout (nothing answered at all).
+        status = MQTT_ERROR;
+        char text[MQTT_PAYLOAD_MAX];
+        snprintf(text, sizeof text, "No answer from %s:%u. Is the clock on the same network as the broker?",
+                 active.host, (unsigned)active.port);
+        report_text(text);
+      } else if (status != MQTT_LOGIN_FAILED && status != MQTT_ERROR) {
+        status = MQTT_CONNECTING;
+      }
+      session_up = false;
+      break;
     case MQTT_EVENT_CONNECTED:
+      session_up = true;
       status = MQTT_CONNECTED;
       if (errors_reported) post_local("Connected to %s:%u.", active.host, (unsigned)active.port);
       errors_reported = 0;
@@ -155,6 +211,7 @@ static void on_event(void *, esp_event_base_t, int32_t, void *event_data) {
       } else {
         status = MQTT_ERROR;
       }
+      attempt_failed = true;
       report_error(e->error_handle);
       break;
     case MQTT_EVENT_DATA: {
@@ -174,8 +231,10 @@ static void on_event(void *, esp_event_base_t, int32_t, void *event_data) {
 
 static void restart_client(void) {
   if (client) {
+    APP_LOG("mqtt: stopping the old client");
     esp_mqtt_client_destroy(client);  // stops its task first; no more events after this
     client = NULL;
+    APP_LOG("mqtt: old client stopped");
   }
   xSemaphoreTake(pending_lock, portMAX_DELAY);
   active = pending;
@@ -196,11 +255,15 @@ static void restart_client(void) {
   c.network_timeout_ms = NETWORK_TIMEOUT_MS;
   client = esp_mqtt_client_init(&c);  // copies the strings
   if (!client) {
+    APP_LOG("mqtt: client init failed");
     status = MQTT_ERROR;
     return;
   }
   esp_mqtt_client_register_event(client, MQTT_EVENT_ANY, on_event, NULL);
-  if (esp_mqtt_client_start(client) != ESP_OK) status = MQTT_ERROR;
+  const esp_err_t err = esp_mqtt_client_start(client);
+  APP_LOG("mqtt: client %s for %s:%u, topic %s, user %s, id %s", err == ESP_OK ? "started" : "failed to start",
+          active.host, (unsigned)active.port, active.topic, active.user[0] ? active.user : "(none)", client_id);
+  if (err != ESP_OK) status = MQTT_ERROR;
 }
 
 static void worker_task(void *) {
