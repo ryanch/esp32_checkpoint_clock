@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include "core/log.h"
 #include "core/network.h"
 #include "core/settings.h"
 
@@ -27,12 +28,20 @@ void network_platform_connect(void) {
   status = NET_CONNECTING;
 }
 
+// Logs the address the clock got, to check it's on the expected network.
+static void log_connection(void) {
+  APP_LOG("network: IP %s, gateway %s, SSID \"%s\", RSSI %d dBm, MAC %s", WiFi.localIP().toString().c_str(),
+          WiFi.gatewayIP().toString().c_str(), WiFi.SSID().c_str(), WiFi.RSSI(), WiFi.macAddress().c_str());
+}
+
 net_status network_platform_poll(void) {
   const wl_status_t wl = WiFi.status();
   switch (status) {
     case NET_CONNECTING:
-      if (wl == WL_CONNECTED) status = NET_CONNECTED;
-      else if (wl == WL_CONNECT_FAILED || wl == WL_NO_SSID_AVAIL ||
+      if (wl == WL_CONNECTED) {
+        status = NET_CONNECTED;
+        log_connection();
+      } else if (wl == WL_CONNECT_FAILED || wl == WL_NO_SSID_AVAIL ||
                millis() - connect_started >= CONNECT_TIMEOUT_MS) {
         WiFi.disconnect();
         status = NET_FAILURE;
@@ -46,7 +55,10 @@ net_status network_platform_poll(void) {
       }
       break;
     case NET_NOT_CONNECTED:
-      if (wl == WL_CONNECTED) status = NET_CONNECTED;  // auto-reconnect succeeded
+      if (wl == WL_CONNECTED) {  // auto-reconnect succeeded
+        status = NET_CONNECTED;
+        log_connection();
+      }
       else if (settings().wifi_ssid[0] && millis() - retry_from >= RETRY_INTERVAL_MS)
         network_platform_connect();  // auto-reconnect didn't recover; start over
       break;

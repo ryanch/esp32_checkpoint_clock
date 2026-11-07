@@ -5,7 +5,9 @@
 #include "core/audio.h"
 #include "core/brightness.h"
 #include "core/clock_time.h"
+#include "core/mqtt.h"
 #include "core/network.h"
+#include "core/notifications.h"
 #include "core/ntp.h"
 #include "core/settings.h"
 #include "core/sound.h"
@@ -33,6 +35,8 @@ void app_init(void) {
   network_init();
   network_connect();
   ntp_init();
+  notifications_init();
+  mqtt_init();
   clock_time_t now = time_source_now();
   brightness_update(&now);
   app_state_init(&now);

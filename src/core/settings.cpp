@@ -10,6 +10,7 @@
 
 static app_settings g_settings;
 static char g_wifi_pass[WIFI_PASS_MAX + 1];
+static char g_mqtt_pass[MQTT_PASS_MAX + 1];
 
 // NVS keys (max 15 chars).
 #define KEY_DAY_BRIGHT "day_br"
@@ -24,6 +25,11 @@ static char g_wifi_pass[WIFI_PASS_MAX + 1];
 #define KEY_WIFI_SSID "wifi_ssid"
 #define KEY_WIFI_PASS "wifi_pass"
 #define KEY_THEME "theme"
+#define KEY_MQTT_HOST "mqtt_host"
+#define KEY_MQTT_PORT "mqtt_port"
+#define KEY_MQTT_TOPIC "mqtt_topic"
+#define KEY_MQTT_USER "mqtt_user"
+#define KEY_MQTT_PASS "mqtt_pass"
 #define ENV_THEME "CHECKPOINT_THEME"  // desktop only
 
 // Storage backend: ESP32 NVS via Preferences. The desktop build keeps settings in
@@ -41,6 +47,9 @@ static void store_i8(const char *key, int8_t v) {
 static void store_bool(const char *key, bool v) {
   if (prefs_open) prefs.putBool(key, v);
 }
+static void store_u16(const char *key, uint16_t v) {
+  if (prefs_open) prefs.putUShort(key, v);
+}
 static void store_str(const char *key, const char *v) {
   if (prefs_open) prefs.putString(key, v);
 }
@@ -48,6 +57,7 @@ static void store_str(const char *key, const char *v) {
 static void store_u8(const char *, uint8_t) {}
 static void store_i8(const char *, int8_t) {}
 static void store_bool(const char *, bool) {}
+static void store_u16(const char *, uint16_t) {}
 static void store_str(const char *key, const char *v) {
   if (strcmp(key, KEY_THEME) == 0) setenv(ENV_THEME, v, 1);
 }
@@ -55,7 +65,7 @@ static void store_str(const char *key, const char *v) {
 
 // Copies `src` into `dst` (capacity `size`), truncating; returns true if `dst` changed.
 static bool copy_str(char *dst, size_t size, const char *src) {
-  char tmp[WIFI_PASS_MAX + 1];
+  char tmp[64 + 1];  // the longest setting (WIFI_PASS_MAX, MQTT_PASS_MAX)
   strncpy(tmp, src ? src : "", sizeof tmp - 1);
   tmp[sizeof tmp - 1] = 0;
   if (strlen(tmp) >= size) tmp[size - 1] = 0;
@@ -76,6 +86,7 @@ void settings_load(void) {
   const app_settings def;
   g_settings = def;
   g_wifi_pass[0] = 0;
+  g_mqtt_pass[0] = 0;
 #ifdef ARDUINO
   prefs_open = prefs.begin("settings", false);
   if (!prefs_open) return;
@@ -92,6 +103,12 @@ void settings_load(void) {
   copy_str(s.wifi_ssid, sizeof s.wifi_ssid, prefs.getString(KEY_WIFI_SSID, "").c_str());
   copy_str(g_wifi_pass, sizeof g_wifi_pass, prefs.getString(KEY_WIFI_PASS, "").c_str());
   copy_str(s.theme, sizeof s.theme, prefs.getString(KEY_THEME, def.theme).c_str());
+  copy_str(s.mqtt_host, sizeof s.mqtt_host, prefs.getString(KEY_MQTT_HOST, "").c_str());
+  s.mqtt_port = prefs.getUShort(KEY_MQTT_PORT, def.mqtt_port);
+  if (!s.mqtt_port) s.mqtt_port = MQTT_DEFAULT_PORT;
+  copy_str(s.mqtt_topic, sizeof s.mqtt_topic, prefs.getString(KEY_MQTT_TOPIC, def.mqtt_topic).c_str());
+  copy_str(s.mqtt_user, sizeof s.mqtt_user, prefs.getString(KEY_MQTT_USER, "").c_str());
+  copy_str(g_mqtt_pass, sizeof g_mqtt_pass, prefs.getString(KEY_MQTT_PASS, "").c_str());
 #else
   if (const char *theme = getenv(ENV_THEME)) copy_str(g_settings.theme, sizeof g_settings.theme, theme);
 #endif
@@ -154,6 +171,23 @@ void settings_set_wifi(const char *ssid, const char *pass) {
 
 void settings_set_theme(const char *id) {
   if (copy_str(g_settings.theme, sizeof g_settings.theme, id)) store_str(KEY_THEME, g_settings.theme);
+}
+
+void settings_set_mqtt(const char *host, int port, const char *topic, const char *user, const char *pass) {
+  app_settings &s = g_settings;
+  if (copy_str(s.mqtt_host, sizeof s.mqtt_host, host)) store_str(KEY_MQTT_HOST, s.mqtt_host);
+  const uint16_t p = (uint16_t)(port > 0 && port <= 65535 ? port : MQTT_DEFAULT_PORT);
+  if (p != s.mqtt_port) {
+    s.mqtt_port = p;
+    store_u16(KEY_MQTT_PORT, p);
+  }
+  if (copy_str(s.mqtt_topic, sizeof s.mqtt_topic, topic)) store_str(KEY_MQTT_TOPIC, s.mqtt_topic);
+  if (copy_str(s.mqtt_user, sizeof s.mqtt_user, user)) store_str(KEY_MQTT_USER, s.mqtt_user);
+  if (copy_str(g_mqtt_pass, sizeof g_mqtt_pass, pass)) store_str(KEY_MQTT_PASS, g_mqtt_pass);
+}
+
+const char *settings_mqtt_password(void) {
+  return g_mqtt_pass;
 }
 
 const char *settings_wifi_password(void) {

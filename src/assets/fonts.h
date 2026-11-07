@@ -3,5 +3,7 @@
 #include "lvgl.h"
 
 LV_FONT_DECLARE(font_oswald_15)
+LV_FONT_DECLARE(font_oswald_20)
+LV_FONT_DECLARE(font_oswald_26)
 LV_FONT_DECLARE(font_oswald_30)
 LV_FONT_DECLARE(font_oswald_52)

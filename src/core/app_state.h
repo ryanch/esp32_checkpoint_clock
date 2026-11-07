@@ -9,6 +9,9 @@ enum app_state {
   STATE_TIMER_DISPLAY,
   STATE_SETTINGS,
   STATE_WIFI_CONFIG,
+  STATE_NOTIFICATIONS,
+  STATE_NOTIFICATION_DETAIL,
+  STATE_MQTT_CONFIG,
   STATE_COUNT
 };
 
@@ -21,7 +24,12 @@ enum app_event {
   EV_TIMER_SELECTED,  // a duration was picked on Timer Selection
   EV_OPEN_SETTINGS,
   EV_OPEN_WIFI_CONFIG, // Configure button on the WiFi settings card
-  EV_EXIT,            // Exit button on Timer Selection / Settings; Save/Cancel on WiFi config
+  EV_EXIT,            // Exit button on Timer Selection / Settings; Save/Cancel on WiFi / MQTT
+                      // config; Back (or Delete) on the notification screens
+  EV_OPEN_NOTIFICATIONS, // unread dot on the Time Display
+  EV_OPEN_NOTIFICATION,  // a row on the notifications list
+  EV_OPEN_MQTT_CONFIG,   // Configure button on the Notifications settings card
+  EV_IDLE_TIMEOUT,       // no touch for a while on the notification screens
   EV_CANCEL,          // touch on Timer Display (countdown or alarm)
   EV_ALARM_TIMEOUT,   // Timer Display alarm song has finished playing twice
 };
