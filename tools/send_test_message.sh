@@ -6,14 +6,18 @@
 #   tools/send_test_message.sh 2 Your package has shipped
 #                                                    icon code (0-9) and text
 #   tools/send_test_message.sh "Just text"           text only (the clock uses the bell icon)
-#   tools/send_test_message.sh "0[1](?) Error on printer"
+#   tools/send_test_message.sh "0[1r](?) Error on printer"
 #                                                    corner status: icon in corner 1, label "?"
 #   tools/send_test_message.sh "0[1]"                clears corner 1
+#   tools/send_test_message.sh "0[1r](?) Error on printer"
+#                                                    the same, with a red icon
 #   tools/send_test_message.sh --burst 40            40 numbered messages at once
 #
 # Icon codes: 0 bell, 1 message, 2 mail, 3 calendar, 4 package, 5 phone, 6 lock,
 #             7 wifi, 8 battery, 9 cloud.
 # Corners: [0] top left, [1] top right, [2] bottom right, [3] bottom left.
+# Colours (after the corner, or alone as [r]): r red, o orange, y yellow, g green,
+#          b blue, p purple, w white.
 #
 # Environment (defaults match tools/start_mqtt.sh and the clock):
 #   MQTT_HOST (localhost)  MQTT_PORT (1883)  MQTT_TOPIC (checkpoint/notify)
@@ -56,10 +60,10 @@ SAMPLES=(
 #  "6 The back door was left unlocked"
 #  "7 The guest WiFi went offline"
 #  "8 Smoke detector battery is low"
-#  "9 Rain expected after 4 PM today"
+  "9 Rain expected after 4 PM today"
   "4[0](23) 23 packages at front door"
-  "0[1](?) Error on printer"
-  "3[2](No) There is a no vote."
+  "0[1r](?) Error on printer"
+  "3[2b](No) There is a no vote."
   "8[3] Garage sensor battery is low"
 )
 
@@ -71,7 +75,7 @@ elif [ "$1" = "--burst" ]; then
     publish "$((i % 10)) Burst message $i of $count"
   done
 elif [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
-  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
 elif [ $# -ge 2 ] && [[ "$1" =~ ^[0-9]$ ]]; then
   code="$1"
   shift

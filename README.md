@@ -65,6 +65,19 @@ Corners: `0` top left, `1` top right, `2` bottom right, `3` bottom left. The clo
 - A corner with no text clears it: `0[1]` deletes whatever corner 1 shows.
 - The red dot is only for notifications without a corner. If every unread notification is a corner status, there's no dot.
 
+### Icon colours
+
+A colour letter in the brackets colours the icon on the clock face, the list and the detail view: after the corner (`0[1r](?) Error on printer`), or on its own for a normal notification (`8[o] Smoke detector battery is low`).
+
+| Letter | Colour | Letter | Colour |
+| --- | --- | --- | --- |
+| r | red | b | blue |
+| o | orange | p | purple |
+| y | yellow | w | white |
+| g | green | | |
+
+Without a letter, corner icons are white and the list and detail view use the theme's colour. An unknown letter makes the whole message plain text, like any malformed prefix.
+
 The fonts are ASCII only: curly quotes, dashes and ellipses are converted, newlines become spaces and other characters (emoji, accents) are dropped.
 
 Publish with `retain: false`. The clock ignores retained messages, because the broker replays them on every reconnect. For example, a Home Assistant action:

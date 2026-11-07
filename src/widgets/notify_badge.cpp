@@ -136,6 +136,7 @@ static void refresh_corner(int i) {
   show(c.hit, n != NULL);
   if (!n) return;
   lv_img_set_src(c.icon, notify_icon(n->icon, true));
+  lv_obj_set_style_img_recolor(c.icon, notify_icon_color(n->color, lv_color_white()), 0);
   if (strcmp(lv_label_get_text(c.chip), n->label) != 0) lv_label_set_text(c.chip, n->label);
   show(c.chip, n->label[0] != 0);
 }

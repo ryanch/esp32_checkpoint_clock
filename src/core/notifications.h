@@ -19,6 +19,7 @@ struct notification {
   uint8_t icon;         // 0-9, see notify_icon() / notify_category()
   int8_t corner;        // clock-face corner while unread: 0 TL, 1 TR, 2 BR, 3 BL; -1 = none
   char label[3];        // 1-2 characters shown on the corner icon; "" = none
+  uint8_t color;        // icon colour, see notify_icon_color(); 0 = the screen's default
   bool unread;
   char text[NOTIFY_TEXT_MAX + 1];
 };
@@ -27,9 +28,10 @@ struct notification {
 void notifications_init(void);
 
 // Parses an MQTT payload, cleans the text up for the ASCII-only fonts and stores it as a
-// new unread notification. Format: "<digit>[<corner>](<label>) <text>", where the
-// [corner] (0-3) and (label) (1-2 characters, only used with a corner) are optional, and
-// the digit prefix is optional too (just text gets the default icon). A message for a
+// new unread notification. Format: "<digit>[<corner><colour>](<label>) <text>", where
+// the [brackets] (a corner 0-3, a colour letter, or both) and the (label) (1-2
+// characters, only used with a corner) are optional, and the digit prefix is optional
+// too (just text gets the default icon). A message for a
 // corner first deletes any older one for that corner; with no text it only does that
 // (clears the corner). Returns false (and changes nothing) if no text is left after
 // cleanup and no corner was cleared.
@@ -57,6 +59,10 @@ uint32_t notifications_revision(void);
 // icon code; out-of-range codes get the default (0).
 const lv_img_dsc_t *notify_icon(uint8_t code, bool large);
 const char *notify_category(uint8_t code);
+
+// The icon colour for a notification's `color` code: r red, o orange, y yellow, g green,
+// b blue, p purple, w white; `fallback` when it has none.
+lv_color_t notify_icon_color(uint8_t color, lv_color_t fallback);
 
 // Age labels: short "now" / "2m" / "1h" / "3d", or long "just now" / "2 min ago" /
 // "1 hr ago" / "3 days ago".

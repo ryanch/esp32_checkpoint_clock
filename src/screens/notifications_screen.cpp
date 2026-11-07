@@ -106,6 +106,7 @@ static void render(void) {
     if (!n) continue;
     note_seen(n->id);
     lv_img_set_src(r.icon, notify_icon(n->icon, false));
+    lv_obj_set_style_img_recolor(r.icon, notify_icon_color(n->color, highlight), 0);
     lv_label_set_text(r.category, notify_category(n->icon));
     lv_obj_set_style_text_color(r.category, n->unread ? highlight : secondary, 0);
     lv_label_set_text(r.message, n->text);

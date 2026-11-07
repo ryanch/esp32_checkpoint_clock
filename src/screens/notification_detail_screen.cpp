@@ -84,6 +84,7 @@ static void set_body(const char *text) {
 
 static void show(const notification *n) {
   lv_img_set_src(icon, notify_icon(n->icon, true));
+  lv_obj_set_style_img_recolor(icon, notify_icon_color(n->color, ui_highlight_color()), 0);
   char cat[16];
   snprintf(cat, sizeof cat, "%s", notify_category(n->icon));
   for (char *c = cat; *c; c++) *c = (char)toupper((unsigned char)*c);
@@ -141,6 +142,7 @@ static void enter(const clock_time_t *now) {
   const notification *n = notifications_find(selected);
   if (!n) {  // gone already; on_time() goes back to the list
     lv_img_set_src(icon, notify_icon(0, true));
+    lv_obj_set_style_img_recolor(icon, ui_highlight_color(), 0);
     lv_label_set_text(category, "");
     set_body("This notification was removed.");
     lv_label_set_text(footer, "");
