@@ -129,7 +129,7 @@
   var state = { icon: 0, corner: '', color: '', label: '', text: '' };
 
   var $ = function (id) { return document.getElementById(id); };
-  var iconUrl = function (i) { return 'url("assets/icons/' + ICONS[i][0] + '-48.png")'; };
+  var iconUrl = function (i) { return "url('assets/icons/" + ICONS[i][0] + "-48.png')"; };
   var colorHex = function (letter) { for (var i = 0; i < COLORS.length; i++) if (COLORS[i][0] === letter) return COLORS[i][2]; return null; };
 
   /* ---- Port of firmware clean_text(): ASCII only, collapsed whitespace, max 100 ---- */
