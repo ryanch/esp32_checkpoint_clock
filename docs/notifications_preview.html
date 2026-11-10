@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkpoint Clock Notifications Preview</title>
+<link rel="stylesheet" href="main.css">
+<style>
+  /* Page-specific: device previews */
+  .corner-box { position: absolute; width: 64px; height: 64px; background: #000; border-radius: 12px; border: 1px solid #222; }
+  .corner-box .ic { position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; }
+  .chip { position: absolute; background: #fff; color: #000; border-radius: 4px; min-width: 20px; padding: 0 5px; font-size: 15px; line-height: 18px; text-align: center; }
+  .ic { background-color: var(--ic, #fff); -webkit-mask: var(--icon) center/contain no-repeat; mask: var(--icon) center/contain no-repeat; }
+  .clock-time { position: absolute; inset: 0; display: grid; place-items: center; color: #e8e8e8; font-size: 52px; }
+  .reddot { position: absolute; left: 233px; top: 10px; width: 14px; height: 14px; border-radius: 50%; background: #e5484d; border: 2px solid #000; box-sizing: content-box; }
+
+  .detail { background: #101216; color: #f2f2f2; }
+  .d-back { position: absolute; left: 14px; top: 16px; height: 32px; padding: 0 14px; border-radius: 6px; background: #23272e; font-size: 20px; line-height: 32px; }
+  .d-clock { position: absolute; right: 14px; top: 16px; font-size: 20px; line-height: 32px; color: #8b93a0; }
+  .d-card { position: absolute; left: 14px; top: 62px; width: 452px; height: 184px; background: #23272e; border-radius: 12px; }
+  .d-circle { position: absolute; left: 16px; top: 16px; width: 64px; height: 64px; border-radius: 50%; background: #2e323a; }
+  .d-circle .ic { position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; }
+  .d-cat { position: absolute; left: 98px; top: 12px; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; color: var(--hl); line-height: 18px; }
+  .d-body { position: absolute; left: 98px; top: 34px; width: 338px; line-height: 1.05; overflow: hidden; word-wrap: break-word; }
+  .d-foot { position: absolute; left: 98px; bottom: 6px; font-size: 15px; color: #9aa1ab; line-height: 18px; }
+  .d-del { position: absolute; left: 14px; top: 254px; width: 452px; height: 54px; border: 2px solid #e5534b; background: #2a1215; color: #f2777a; border-radius: 10px; font-size: 20px; display: grid; place-items: center; }
+  .payload { min-height: 56px; }
+  .status { min-height: 1.4em; }
+  .stage-note { color: var(--muted); font-size: 12px; margin: 0; }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <h1>Checkpoint Clock Notifications Preview</h1>
+</header>
+
+<main class="container">
+  <p class="intro">Pick an icon, position, colour and text &mdash; or type a message directly. Settings and message stay in sync, and the previews on the right show what the 480&times;320 clock will display.</p>
+
+  <div class="layout">
+    <!-- LEFT: settings + message -->
+    <div class="stack">
+      <section class="card" aria-labelledby="h-settings">
+        <header><h2 id="h-settings">Settings</h2></header>
+        <div class="body">
+          <div class="field">
+            <span class="label" id="l-icon">Icon</span>
+            <div class="grid-icons" id="icons" role="group" aria-labelledby="l-icon"></div>
+          </div>
+          <div class="field">
+            <span class="label" id="l-pos">Position</span>
+            <div class="seg" id="positions" role="group" aria-labelledby="l-pos"></div>
+            <span class="hint">Corner messages show an icon on the clock face. &ldquo;None&rdquo; only appears in the notification list.</span>
+          </div>
+          <div class="field">
+            <span class="label" id="l-col">Icon colour</span>
+            <div class="swatches" id="colors" role="group" aria-labelledby="l-col"></div>
+          </div>
+          <div class="field">
+            <label for="label">Corner label (1&ndash;2 characters)</label>
+            <input type="text" id="label" maxlength="2" autocomplete="off" spellcheck="false" placeholder="e.g. 23">
+            <span class="hint" id="label-hint">Shown on a small chip next to the corner icon.</span>
+          </div>
+          <div class="field">
+            <label for="text">Message text</label>
+            <input type="text" id="text" maxlength="200" autocomplete="off" placeholder="Your package has shipped">
+            <span class="hint"><span id="count">0</span>/100 characters &middot; ASCII only</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-msg">
+        <header>
+          <h2 id="h-msg">Message</h2>
+          <button class="btn" id="copy" type="button">Copy</button>
+        </header>
+        <div class="body">
+          <div class="field">
+            <label for="payload">Payload &mdash; editable</label>
+            <textarea id="payload" class="mono payload" spellcheck="false" autocomplete="off"></textarea>
+            <span class="hint status" id="status" role="status"></span>
+          </div>
+          <div class="field">
+            <label for="cmd">Publish with MQTT</label>
+            <input type="text" id="cmd" class="mono" readonly>
+            <span class="hint">Replace the broker and topic with your own. Use <code>retain: false</code>.</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT: previews -->
+    <div class="stack">
+      <section class="card" aria-labelledby="h-face">
+        <header><h2 id="h-face">On the clock face</h2></header>
+        <div class="body">
+          <div class="stage-wrap" data-stage><div class="stage" id="face" role="img" aria-label="Clock face preview"></div></div>
+          <p class="stage-note" id="face-note"></p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-detail">
+        <header><h2 id="h-detail">Detailed message view</h2></header>
+        <div class="body">
+          <div class="stage-wrap" data-stage><div class="stage detail" id="detail" role="img" aria-label="Detailed message preview"></div></div>
+          <p class="stage-note">Shown when the notification is tapped. Fonts and the theme colour are approximations of the device.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">Notification icons are free to use &mdash; see <a href="assets/icons/LICENSE.txt">license</a>. Preview is an approximation of the ESP32 firmware rendering.</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var ICONS = [
+    ['bell', 'Alert'], ['message', 'Message'], ['mail', 'Mail'], ['calendar', 'Calendar'], ['package', 'Delivery'],
+    ['phone', 'Phone'], ['lock', 'Security'], ['wifi', 'Network'], ['battery-low', 'Battery'], ['cloud', 'Weather']
+  ];
+  var POSITIONS = [['', 'None'], ['0', 'Top-left'], ['1', 'Top-right'], ['2', 'Bottom-right'], ['3', 'Bottom-left']];
+  var COLORS = [['', 'Default', null], ['r', 'Red', '#e5484d'], ['o', 'Orange', '#f76b15'], ['y', 'Yellow', '#f5d90a'],
+                ['g', 'Green', '#46a758'], ['b', 'Blue', '#3e8ef7'], ['p', 'Purple', '#a66cf0'], ['w', 'White', '#ffffff']];
+  var HIGHLIGHT = '#3e8ef7';   // approximation of the theme highlight colour used in the detail view
+  var TEXT_MAX = 100;
+
+  var state = { icon: 0, corner: '', color: '', label: '', text: '' };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var iconUrl = function (i) { return "url('assets/icons/" + ICONS[i][0] + "-48.png')"; };
+  var colorHex = function (letter) { for (var i = 0; i < COLORS.length; i++) if (COLORS[i][0] === letter) return COLORS[i][2]; return null; };
+
+  /* ---- Port of firmware clean_text(): ASCII only, collapsed whitespace, max 100 ---- */
+  function cleanText(s) {
+    s = String(s)
+      .replace(/[‘’‚′]/g, "'")
+      .replace(/[“”„″]/g, '"')
+      .replace(/[–—−]/g, '-')
+      .replace(/…/g, '...')
+      .replace(/[•·]/g, '*')
+      .replace(/[ \u0000-\u001F\u007F]/g, ' ')
+      .replace(/[^\x20-\x7E]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return s.slice(0, TEXT_MAX).trim();
+  }
+
+  /* ---- Port of parse_prefix(): <digit>[<corner><colour>](<label>) <text> ---- */
+  function parse(payload) {
+    var notes = [];
+    var s = String(payload).replace(/^\s+/, '');
+    var out = { icon: 0, corner: '', color: '', label: '', text: '' };
+    var m = /^(\d)?(?:\[([0-3]?)([rgoybpw]?)\])?(?:\(([\x21-\x7E]{1,2})\))?(?= |$)/.exec(s);
+    var emptyBracket = /^\d?\[\]/.test(s);
+    if (m && m[0] !== '' && !emptyBracket) {
+      if (m[1] !== undefined) out.icon = +m[1];
+      out.corner = m[2] || '';
+      out.color = m[3] || '';
+      if (m[4] !== undefined) {
+        if (out.corner !== '') out.label = m[4];
+        else notes.push('Label ignored: labels need a corner position.');
+      }
+      out.text = cleanText(s.slice(m[0].length));
+    } else {
+      out.text = cleanText(s);
+      if (s !== '' && /^\d?[\[(]/.test(s)) notes.push('Unrecognised prefix: treated as plain text with the default icon.');
+    }
+    return { state: out, notes: notes };
+  }
+
+  function serialize(st) {
+    var p = String(st.icon);
+    if (st.corner !== '' || st.color !== '') p += '[' + st.corner + st.color + ']';
+    if (st.corner !== '' && st.label !== '') p += '(' + st.label + ')';
+    var t = cleanText(st.text);
+    return t ? p + ' ' + t : p;
+  }
+
+  /* ---- Build controls ---- */
+  function button(cls, pressed, html, onclick, extra) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = cls || ''; b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+    b.innerHTML = html; b.addEventListener('click', onclick);
+    if (extra) extra(b);
+    return b;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function buildControls() {
+    var iw = $('icons');
+    ICONS.forEach(function (ic, i) {
+      iw.appendChild(button('tile', false, '<span class="glyph"></span><span>' + i + ' &middot; ' + ic[1] + '</span>',
+        function () { state.icon = i; update(true); },
+        function (b) { b.dataset.k = i; b.firstChild.style.setProperty('--src', iconUrl(i)); }));
+    });
+    var pw = $('positions');
+    POSITIONS.forEach(function (p) {
+      pw.appendChild(button('', false, esc(p[1]), function () { state.corner = p[0]; update(true); }, function (b) { b.dataset.k = p[0]; }));
+    });
+    var cw = $('colors');
+    COLORS.forEach(function (c) {
+      var chip = c[2] ? '<i style="background:' + c[2] + '"></i>' : '<i style="background:repeating-linear-gradient(45deg,#fff 0 3px,#ccc 3px 6px)"></i>';
+      cw.appendChild(button('swatch', false, chip + esc(c[1]) + (c[0] ? ' (' + c[0] + ')' : ''),
+        function () { state.color = c[0]; update(true); }, function (b) { b.dataset.k = c[0]; }));
+    });
+  }
+
+  function syncPressed(container, key) {
+    Array.prototype.forEach.call(container.children, function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.k) === String(key) ? 'true' : 'false');
+    });
+  }
+
+  /* ---- Previews ---- */
+  function renderFace() {
+    var f = $('face'), st = state, hex = colorHex(st.color) || '#ffffff';
+    var html = '<div class="clock-time">9:41</div>';
+    var note = '';
+    if (st.corner !== '') {
+      var c = +st.corner, right = (c === 1 || c === 2), bottom = (c === 2 || c === 3);
+      var bx = right ? 'right:6px;' : 'left:6px;', by = bottom ? 'bottom:6px;' : 'top:6px;';
+      html += '<div class="corner-box" style="' + bx + by + '"><div class="ic" style="--icon:' + iconUrl(st.icon) + ';--ic:' + hex + '"></div>';
+      if (st.label !== '') {
+        html += '<div class="chip" style="' + (right ? 'left:-2px;' : 'right:-2px;') + (bottom ? 'top:-2px;' : 'bottom:-2px;') + '">' + esc(st.label) + '</div>';
+      }
+      html += '</div>';
+      note = 'Corner ' + st.corner + ' (' + POSITIONS[c + 1][1].toLowerCase() + '). Tap the icon to open the detail view; it disappears once read.';
+    } else {
+      html += '<div class="reddot"></div>';
+      note = 'No corner set: the clock shows only the red unread dot at the top. The message is listed on the notifications screen.';
+    }
+    f.innerHTML = html;
+    $('face-note').textContent = note;
+  }
+
+  function renderDetail() {
+    var st = state, hex = colorHex(st.color) || HIGHLIGHT, text = cleanText(st.text);
+    var d = $('detail');
+    d.style.setProperty('--hl', hex);
+    d.innerHTML =
+      '<div class="d-back">&lsaquo; Back</div><div class="d-clock">9:41 PM</div>' +
+      '<div class="d-card">' +
+        '<div class="d-circle"><div class="ic" style="--icon:' + iconUrl(st.icon) + ';--ic:' + hex + '"></div></div>' +
+        '<div class="d-cat">' + esc(ICONS[st.icon][1]) + '</div>' +
+        '<div class="d-body" id="d-body">' + (text ? esc(text) : '<span style="color:#7a828d">(no text)</span>') + '</div>' +
+        '<div class="d-foot">Received 9:41 PM &middot; now</div>' +
+      '</div>' +
+      '<div class="d-del">Delete</div>';
+    // Mirror firmware: 26px body, drop to 20px if it would overflow the card.
+    var body = $('d-body'), maxH = 184 - 6 - 15 - 34 - 4;
+    body.style.fontSize = '26px'; body.style.maxHeight = 'none';
+    if (body.scrollHeight > maxH) body.style.fontSize = '20px';
+    body.style.maxHeight = maxH + 'px';
+  }
+
+  function fitStages() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-stage]'), function (w) {
+      var s = w.firstElementChild, k = Math.min(1, w.clientWidth / 480);
+      s.style.transform = 'scale(' + k + ')';
+      w.style.height = (320 * k) + 'px';
+    });
+  }
+
+  /* ---- Sync ---- */
+  var fromPayload = false;
+
+  function update(writePayload) {
+    syncPressed($('icons'), state.icon);
+    syncPressed($('positions'), state.corner);
+    syncPressed($('colors'), state.color);
+
+    var lab = $('label');
+    lab.disabled = state.corner === '';
+    if (lab.value !== state.label) lab.value = state.label;
+    $('label-hint').textContent = state.corner === '' ? 'Choose a corner position to enable a label.' : 'Shown on a small chip next to the corner icon.';
+
+    var t = $('text');
+    if (fromPayload && t.value !== state.text) t.value = state.text;
+    var n = cleanText(t.value).length;
+    $('count').textContent = n;
+
+    var payload = serialize(state);
+    if (writePayload) $('payload').value = payload;
+    var q = payload.replace(/'/g, "'\\''");
+    $('cmd').value = "mosquitto_pub -h <broker> -t <topic> -m '" + q + "'";
+
+    var msgs = [];
+    if (state.corner !== '' && !cleanText(state.text)) msgs.push('Corner with no text: this clears corner ' + state.corner + ' on the clock.');
+    else if (!cleanText(state.text)) msgs.push('No text: the clock ignores messages without text.');
+    if (String(t.value).length && cleanText(t.value) !== t.value.trim().replace(/\s+/g, ' ')) msgs.push('Non-ASCII characters are converted or dropped.');
+    if (cleanText(t.value).length >= TEXT_MAX) msgs.push('Text truncated at ' + TEXT_MAX + ' characters.');
+    $('status').textContent = (fromPayload ? (fromPayload.notes || []) : []).concat(msgs).join(' ');
+    $('status').className = 'hint status' + (msgs.length ? ' warn' : '');
+
+    renderFace();
+    renderDetail();
+  }
+
+  function init() {
+    buildControls();
+    $('text').addEventListener('input', function () { state.text = this.value; fromPayload = false; update(true); });
+    $('label').addEventListener('input', function () {
+      this.value = this.value.replace(/[^\x21-\x7E]/g, ''); state.label = this.value; fromPayload = false; update(true);
+    });
+    $('payload').addEventListener('input', function () {
+      var r = parse(this.value);
+      state = r.state;
+      fromPayload = { notes: r.notes };
+      update(false);
+      fromPayload = false;
+    });
+    $('payload').addEventListener('blur', function () { $('payload').value = serialize(state); });
+    $('copy').addEventListener('click', function () {
+      var b = this, v = $('payload').value;
+      var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); };
+      if (navigator.clipboard) navigator.clipboard.writeText(v).then(done, function () { $('payload').select(); document.execCommand('copy'); done(); });
+      else { $('payload').select(); document.execCommand('copy'); done(); }
+    });
+    window.addEventListener('resize', fitStages);
+
+    state = { icon: 4, corner: '0', color: 'b', label: '23', text: '23 packages at front door' };
+    $('text').value = state.text;
+    update(true);
+    fitStages();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
