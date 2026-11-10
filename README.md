@@ -39,13 +39,18 @@ Message format: a single digit for the icon, a space, then the text (up to 100 c
 2 Your package has shipped
 ```
 
-| Code | Icon | Label | Code | Icon | Label |
-| --- | --- | --- | --- | --- | --- |
-| 0 | bell | Alert | 5 | phone | Phone |
-| 1 | message | Message | 6 | lock | Security |
-| 2 | mail | Mail | 7 | wifi | Network |
-| 3 | calendar | Calendar | 8 | battery | Battery |
-| 4 | package | Delivery | 9 | cloud | Weather |
+| Code | Icon | Label |
+| --- | --- | --- |
+| 0 | bell | Alert |
+| 1 | message | Message |
+| 2 | mail | Mail |
+| 3 | calendar | Calendar |
+| 4 | package | Delivery |
+| 5 | phone | Phone |
+| 6 | lock | Security |
+| 7 | wifi | Network |
+| 8 | battery | Battery |
+| 9 | cloud | Weather |
 
 ### Corner statuses
 
