@@ -30,6 +30,7 @@ ring_clear   = 0.3;   // extra gap around the standoff inside its boss
 ring_wall    = 1.2;   // boss wall thickness
 ring_h       = 3+2;     // boss height above the back plate
 screw_clear  = 2.7;   // hole the standoff screws pass through (M2.5)
+slot_len_mult = 2;   // screen screw holes are slots this many times their diameter long (along Z)
 boss_dx          = 75.14; // mm, boss centre spacing, left to right
 boss_dz          = 51.39; // mm, boss centre spacing, front to back
 boss_right_inset = 10.34; // mm, right bosses' centre to the inside of the right wall
@@ -130,6 +131,7 @@ sz = [wall + boss_front_inset,                     // standoff Z positions (fron
 
 ring_id = standoff_d + ring_clear;
 ring_od = ring_id + 2*ring_wall;
+slot_off = (slot_len_mult - 1)*screw_clear/2;      // slot end-circle centre offset from the hole centre
 
 cable_x = in_w/2 - cable_d/2 - cable_edge;         // cable hole centre, right-hand side
 cable_z = wall + fit_clear + screen_h/2;           // ... halfway up the screen
@@ -201,9 +203,11 @@ module top_half() {
                 slab(top_w, out_h, out_r, plate_in, plate_wall, 0);
 
             // solid bosses for the screen screws
+            // (elongated along Z by the same offset as the screw slots)
             for (x = [sx_l, sx_r], z = sz)
-                translate([x, plate_in + e, z])
-                    ycyl(d=ring_od, l=ring_h, anchor=BACK);
+                hull() for (dz = [-slot_off, slot_off])
+                    translate([x, plate_in + e, z + dz])
+                        ycyl(d=ring_od, l=ring_h, anchor=BACK);
 
             // threaded boss for the securing screw
             translate([0, plate_in + e, mount_z])
@@ -211,9 +215,11 @@ module top_half() {
         }
 
         // screw holes through the bosses and back plate (screwed from behind)
+        // (elongated along Z into slots, slot_len_mult x the hole diameter in total length)
         for (x = [sx_l, sx_r], z = sz)
-            translate([x, plate_in - ring_h - 1, z])
-                ycyl(d=screw_clear, l=ring_h + plate_wall + 2, anchor=FRONT);
+            hull() for (dz = [-slot_off, slot_off])
+                translate([x, plate_in - ring_h - 1, z + dz])
+                    ycyl(d=screw_clear, l=ring_h + plate_wall + 2, anchor=FRONT);
 
         // cable hole for the USB cable
         translate([cable_x, plate_in - 1, cable_z])
