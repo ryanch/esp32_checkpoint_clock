@@ -12,7 +12,7 @@ include <BOSL2/threading.scad>;
 // Local axes: X = width, Y = front(0) to back, Z = up. The assembly is then
 // tilted back by `tilt` and dropped so the lowest point sits on Z=0.
 
-part = "base";    // "assembly", "top" (print orientation), "base" or "screw" (print orientation)
+part = "base";    // "assembly", "top" (print orientation), "base", "screw", "cover" or "cover_screw" (print orientation)
 print_outer_wall = 1;  // 1 = full top half, 0 = back plate + bosses only (fast test print)
 
 /* [Screen] */
@@ -109,13 +109,35 @@ vent_pitch   = 2.5;   // hole centre spacing, both along a row and between rows
 // cable slot in the seat face. World coordinates (base print orientation).
 spk_w        = 80;    // speaker width (X)
 spk_l        = 40;    // speaker length (Y)
-spk_h        = 19;    // pocket depth (15mm speaker + 1mm spare)
+spk_h        = 19.5;    // pocket depth (15mm speaker + 1mm spare)
 spk_clear    = 0.4;   // per-side clearance round the speaker
-spk_front    = 1.5;   // material left in front of the pocket
+spk_front    = 3.4;   // material left in front of the pocket (cover recess leaves 2mm at the front face)
 spk_wire_d   = 10;     // wire hole diameter
 spk_wire_x   = 15;    // wire hole X, clear of the screwdriver bore at X=0
 spk_wire_y   = 30;    // wire hole Y, lands in the cable slot
 spk_wire_top = 45;    // wire hole top, inside the cable slot (its floor is ~42.6 here)
+
+/* [Speaker cover] */
+// 1mm perforated plate that closes the speaker pocket. It sits in a 1mm recess in the
+// underside of the base so its outer face is flush with Z=0, and is held by two printed
+// flat-head screws through rounded-triangle tabs on its left and right.
+cover_thk     = 1;     // plate thickness
+cover_margin  = 3;     // plate overhang past the pocket at the sides and back (rests on the base)
+cover_y0      = 2.2;   // front edge of the plate: 2mm of base stays in front of the recess (2 + cover_clear)
+cover_clear   = 0.2;   // per-side gap between the plate and its recess
+cover_round   = 3;     // plate corner radius
+tab_r         = 13;    // tab circumradius (tab must leave a rim round the countersunk head)
+tab_round     = 3;     // tab corner radius
+grille_d      = 3;     // sound hole diameter
+grille_pitch  = 5;     // sound hole spacing along a row (rows are staggered)
+grille_pad    = 3;     // solid border kept inside the pocket outline
+cscrew_d      = 6;     // printed cover screw major diameter (1.5x the original M4)
+cscrew_pitch  = 1.05;  // thread pitch
+cscrew_len    = 10.5;     // shank length under the head (all of it goes into the base)
+cscrew_head_d = 10.5;     // flat head diameter
+cscrew_head_h = 1;     // flat head height (= cover_thk so it ends up flush)
+cscrew_clear  = cscrew_d + 0.6;   // clearance hole in the tab
+cscrew_cs     = 0.3;   // extra countersink clearance round the head
 
 $fn = 48;
 
@@ -147,6 +169,15 @@ cable_z = wall + fit_clear + screen_h/2;           // ... halfway up the screen
 zip_span = 2*zip_d + zip_sep;                      // edge-to-edge width of the hole pair
 zip_x    = cable_x - cable_d/2 - zip_gap - zip_span/2;   // centre of the pair, left of the cable hole
 zip_dzs  = [-(zip_d + zip_sep)/2, (zip_d + zip_sep)/2];   // hole offsets in Z (stacked vertically)
+
+// speaker cover geometry (world XY, pocket opening is X +-spk_px, Y spk_front..spk_py1)
+spk_px  = spk_w/2 + spk_clear;
+spk_py1 = spk_front + spk_l + 2*spk_clear;
+cover_w  = 2*(spk_px + cover_margin);
+cover_y1 = spk_py1 + cover_margin;
+cover_l  = cover_y1 - cover_y0;
+cover_cy = (cover_y0 + cover_y1)/2;
+tab_x    = cover_w/2 + tab_r/2 - 1;                // tab centre; its flat inner edge overlaps the plate by 1mm
 
 // shank under the head: through the base wall and seat gap, then the back plate and
 // the full boss (tip ends flush with the boss top)
@@ -338,6 +369,14 @@ module base() {
         // floor of the screwdriver bore (accepted: small window, nothing rests there).
         translate([0, spk_front, -e])
             cuboid([spk_w + 2*spk_clear, spk_l + 2*spk_clear, spk_h + e], anchor=FRONT+BOTTOM);
+        // flush recess for the speaker cover (plate + tabs), fully enclosed, 2mm of base in front
+        translate([0, 0, -e]) linear_extrude(cover_thk + e) cover_recess_2d();
+        // threaded holes for the cover screws, up from the recess floor
+        for (sx = [-1, 1])
+            translate([sx*tab_x, cover_cy, cover_thk - e])
+                threaded_rod(d=cscrew_d, l=cscrew_len + 1.5, pitch=cscrew_pitch, internal=true,
+                             $slop=thread_slop, anchor=BOTTOM);
+
         // speaker wire hole up into the cable slot
         translate([spk_wire_x, spk_wire_y, spk_h - e])
             zcyl(d=spk_wire_d, l=spk_wire_top - spk_h + e, anchor=BOTTOM);
@@ -377,8 +416,73 @@ module base() {
     }
 }
 
+// ---------- speaker cover ----------
+// rounded triangle tab on the +X side, pointing outward, centred on the origin
+module tab_2d()
+    offset(r=tab_round) offset(delta=-tab_round) regular_ngon(n=3, or=tab_r);
+
+// plate outline plus both tabs, centred on X=0
+module cover_outline_2d() {
+    translate([0, cover_cy]) rect([cover_w, cover_l], rounding=cover_round);
+    for (sx = [-1, 1])
+        translate([sx*tab_x, cover_cy]) mirror([sx < 0 ? 1 : 0, 0]) tab_2d();
+}
+
+// recess in the base: the outline grown by the clearance
+module cover_recess_2d() {
+    offset(delta=cover_clear) cover_outline_2d();
+}
+
+// staggered sound hole centres over the pocket opening
+module grille_2d() {
+    row_pitch = grille_pitch*sqrt(3)/2;
+    x_lim = spk_px - grille_pad - grille_d/2;
+    y_lo  = spk_front + grille_pad + grille_d/2;
+    y_hi  = spk_py1 - grille_pad - grille_d/2;
+    rows  = floor((y_hi - y_lo)/row_pitch);
+    for (j = [0 : rows]) {
+        off = (j % 2)*grille_pitch/2;
+        n   = floor(x_lim/grille_pitch) + 1;
+        for (i = [-n : n]) {
+            x = i*grille_pitch + off;
+            if (abs(x) <= x_lim)
+                translate([x, y_lo + j*row_pitch]) circle(d=grille_d, $fn=24);
+        }
+    }
+}
+
+// cover, print orientation: inner face on the bed (Z=0), outer face up with the countersinks
+module cover() {
+    difference() {
+        linear_extrude(cover_thk) difference() {
+            cover_outline_2d();
+            grille_2d();
+        }
+        for (sx = [-1, 1])
+            translate([sx*tab_x, cover_cy, -e])
+                cyl(d1=cscrew_clear, d2=cscrew_head_d + 2*cscrew_cs, l=cover_thk + 2*e,
+                    anchor=BOTTOM, $fn=32);
+    }
+}
+
+// flat-head slotted screw, head on Z=0 (print orientation), shank up +Z
+module cover_screw() {
+    difference() {
+        cyl(d1=cscrew_head_d, d2=cscrew_clear - 0.4, l=cscrew_head_h, anchor=BOTTOM, $fn=32);
+        translate([0, 0, -e])   // blade slot in the visible (bed) face, 0.6 deep
+            cuboid([cscrew_head_d + 2, 1.8, 0.6 + e], anchor=BOTTOM);
+    }
+    translate([0, 0, cscrew_head_h - e])
+        threaded_rod(d=cscrew_d, l=cscrew_len + e, pitch=cscrew_pitch,
+                     bevel1=false, bevel2=true, anchor=BOTTOM);
+}
+
 // ---------- output ----------
-if (part == "top")
+if (part == "cover")
+    cover();
+else if (part == "cover_screw")
+    cover_screw();
+else if (part == "top")
     translate([0, 0, top_depth]) rotate([-90, 0, 0]) top_half();   // back plate on the bed
 else if (part == "base")
     base();
@@ -387,6 +491,10 @@ else if (part == "screw")
 else {
     color("gray") tilted() top_half();
     color("blue") base();
+    // speaker cover: outer face down on Z=0, with its two screws (heads flush, shanks up)
+    color("green") translate([0, 0, cover_thk]) mirror([0, 0, 1]) cover();
+    color("orange") for (sx = [-1, 1])
+        translate([sx*tab_x, cover_cy, cover_thk]) mirror([0, 0, 1]) cover_screw();
     // head seated against the back of the base wall, shank pointing forward (-Y)
     color("orange") tilted()
         translate([0, top_depth + seat_gap + base_wall + screw_head_h, mount_z])
