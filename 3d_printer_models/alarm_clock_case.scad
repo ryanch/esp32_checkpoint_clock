@@ -15,8 +15,12 @@ include <BOSL2/threading.scad>;
 part = "base";    // "assembly", "top" (print orientation), "base", "screw", "cover", "cover_screw" or "feet" (print orientation)
 print_outer_wall = 1;  // 1 = full top half, 0 = back plate + bosses only (fast test print)
 
+/* [Base options] */
+add_holes_for_feet  = true;   // true = rubber/printed foot pockets in the underside of the base, false = flat solid bottom
+add_speaker_cavity  = true;   // true = speaker pocket, cover recess, cover screw holes and wire hole; false = none of these
+
 /* [Screen] */
-screen_w     = 92;    // mm, screen width
+screen_w    = 92;    // mm, screen width
 screen_h     = 60;    // mm, screen height as seen from the front
 screen_thk   = 6+4;     // mm, thickness of the screen module itself
 corner_r     = 3;     // screen corner radius
@@ -375,23 +379,26 @@ module base() {
         tilted() seat_block();
 
         // rubber foot pockets in the underside
-        for (p = foot_pos) translate([p[0], p[1], 0]) foot_hole();
+        if (add_holes_for_feet)
+            for (p = foot_pos) translate([p[0], p[1], 0]) foot_hole();
 
-        // speaker pocket, open underneath. The back of its ceiling breaks into the
-        // floor of the screwdriver bore (accepted: small window, nothing rests there).
-        translate([0, spk_front, -e])
-            cuboid([spk_w + 2*spk_clear, spk_l + 2*spk_clear, spk_h + e], anchor=FRONT+BOTTOM);
-        // flush recess for the speaker cover (plate + tabs), fully enclosed, 2mm of base in front
-        translate([0, 0, -e]) linear_extrude(cover_thk + e) cover_recess_2d();
-        // threaded holes for the cover screws, up from the recess floor
-        for (sx = [-1, 1])
-            translate([sx*tab_x, cover_cy, cover_thk - e])
-                threaded_rod(d=cscrew_d, l=cscrew_len + 1.5, pitch=cscrew_pitch, internal=true,
-                             $slop=thread_slop, anchor=BOTTOM);
+        if (add_speaker_cavity) {
+            // speaker pocket, open underneath. The back of its ceiling breaks into the
+            // floor of the screwdriver bore (accepted: small window, nothing rests there).
+            translate([0, spk_front, -e])
+                cuboid([spk_w + 2*spk_clear, spk_l + 2*spk_clear, spk_h + e], anchor=FRONT+BOTTOM);
+            // flush recess for the speaker cover (plate + tabs), fully enclosed, 2mm of base in front
+            translate([0, 0, -e]) linear_extrude(cover_thk + e) cover_recess_2d();
+            // threaded holes for the cover screws, up from the recess floor
+            for (sx = [-1, 1])
+                translate([sx*tab_x, cover_cy, cover_thk - e])
+                    threaded_rod(d=cscrew_d, l=cscrew_len + 1.5, pitch=cscrew_pitch, internal=true,
+                                 $slop=thread_slop, anchor=BOTTOM);
 
-        // speaker wire hole up into the cable slot
-        translate([spk_wire_x, spk_wire_y, spk_h - e])
-            zcyl(d=spk_wire_d, l=spk_wire_top - spk_h + e, anchor=BOTTOM);
+            // speaker wire hole up into the cable slot
+            translate([spk_wire_x, spk_wire_y, spk_h - e])
+                zcyl(d=spk_wire_d, l=spk_wire_top - spk_h + e, anchor=BOTTOM);
+        }
 
         // The hull fill below the tilted back face leaves a vertical back wall
         // behind it, so the bores run on past the tilted face by exit_ext.
@@ -504,14 +511,16 @@ else if (part == "feet")
     for (i = [0 : 3]) translate([(i - 1.5)*(foot_disc_d + 2), 0, 0]) foot();
 else {
     // printed feet: stud up into the pocket, disc under the base
-    color("red") for (p = foot_pos)
+    if (add_holes_for_feet) color("red") for (p = foot_pos)
         translate([p[0], p[1], -foot_disc_h]) foot();
     color("gray") tilted() top_half();
     color("blue") base();
     // speaker cover: outer face down on Z=0, with its two screws (heads flush, shanks up)
-    color("green") translate([0, 0, cover_thk]) mirror([0, 0, 1]) cover();
-    color("orange") for (sx = [-1, 1])
-        translate([sx*tab_x, cover_cy, cover_thk]) mirror([0, 0, 1]) cover_screw();
+    if (add_speaker_cavity) {
+        color("green") translate([0, 0, cover_thk]) mirror([0, 0, 1]) cover();
+        color("orange") for (sx = [-1, 1])
+            translate([sx*tab_x, cover_cy, cover_thk]) mirror([0, 0, 1]) cover_screw();
+    }
     // head seated against the back of the base wall, shank pointing forward (-Y)
     color("orange") tilted()
         translate([0, top_depth + seat_gap + base_wall + screw_head_h, mount_z])
