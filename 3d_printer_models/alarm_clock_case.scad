@@ -12,7 +12,7 @@ include <BOSL2/threading.scad>;
 // Local axes: X = width, Y = front(0) to back, Z = up. The assembly is then
 // tilted back by `tilt` and dropped so the lowest point sits on Z=0.
 
-part = "base";    // "assembly", "top" (print orientation), "base", "screw", "cover" or "cover_screw" (print orientation)
+part = "base";    // "assembly", "top" (print orientation), "base", "screw", "cover", "cover_screw" or "feet" (print orientation)
 print_outer_wall = 1;  // 1 = full top half, 0 = back plate + bosses only (fast test print)
 
 /* [Screen] */
@@ -325,8 +325,13 @@ module seat_block()
 // shrink the opening so each layer only bridges a small overhang
 foot_d      = 8;
 foot_depth  = 3;
-foot_edge   = 3;      // gap between the pocket and the edge of the bottom
+foot_edge   = 6;      // gap between the pocket and the edge of the bottom (keeps the printed feet' discs inside the outline)
 foot_layer  = 0.2;
+// printed feet: a stud that fills the pocket on top of a wider disc for surface area
+foot_fit_clear = 0.2;             // per-side clearance between stud and pocket
+foot_stud_h    = foot_depth;      // stud height (fills the pocket)
+foot_disc_d    = 14;              // disc diameter (radius < foot_edge + foot_d/2 so it never overhangs)
+foot_disc_h    = 2;               // disc thickness
 foot_steps  = [[1, 0.7], [0.7, 0.7], [0.35, 0.35]];   // opening half-size as a fraction of the radius, [x, y]
 // bottom outline in world XY: front edge y=0, back edge y=back_y, widths at those edges
 foot_front_x = top_w/2 - foot_edge - foot_d/2;
@@ -348,7 +353,14 @@ module foot_hole() {
                 }
 }
 
-exit_ext = 30;    // how far the back bores continue past the tilted back face
+// printed foot, print orientation: disc on the bed (Z=0), stud up
+module foot() {
+    cyl(d=foot_disc_d, l=foot_disc_h, chamfer1=0.3, anchor=BOTTOM);
+    translate([0, 0, foot_disc_h - e])
+        cyl(d=foot_d - 2*foot_fit_clear, l=foot_stud_h + e, anchor=BOTTOM);
+}
+
+exit_ext = 30;   // how far the back bores continue past the tilted back face
 
 // solid base: flat bottom, only the screw access and the cable path are hollow
 module base() {
@@ -488,7 +500,12 @@ else if (part == "base")
     base();
 else if (part == "screw")
     screw();
+else if (part == "feet")
+    for (i = [0 : 3]) translate([(i - 1.5)*(foot_disc_d + 2), 0, 0]) foot();
 else {
+    // printed feet: stud up into the pocket, disc under the base
+    color("red") for (p = foot_pos)
+        translate([p[0], p[1], -foot_disc_h]) foot();
     color("gray") tilted() top_half();
     color("blue") base();
     // speaker cover: outer face down on Z=0, with its two screws (heads flush, shanks up)
