@@ -12,7 +12,7 @@ include <BOSL2/threading.scad>;
 // Local axes: X = width, Y = front(0) to back, Z = up. The assembly is then
 // tilted back by `tilt` and dropped so the lowest point sits on Z=0.
 
-part = "top";    // "assembly", "top" (print orientation), "base" or "screw" (print orientation)
+part = "base";    // "assembly", "top" (print orientation), "base" or "screw" (print orientation)
 print_outer_wall = 1;  // 1 = full top half, 0 = back plate + bosses only (fast test print)
 
 /* [Screen] */
@@ -109,7 +109,7 @@ vent_pitch   = 2.5;   // hole centre spacing, both along a row and between rows
 // cable slot in the seat face. World coordinates (base print orientation).
 spk_w        = 80;    // speaker width (X)
 spk_l        = 40;    // speaker length (Y)
-spk_h        = 16;    // pocket depth (15mm speaker + 1mm spare)
+spk_h        = 19;    // pocket depth (15mm speaker + 1mm spare)
 spk_clear    = 0.4;   // per-side clearance round the speaker
 spk_front    = 1.5;   // material left in front of the pocket
 spk_wire_d   = 10;     // wire hole diameter
