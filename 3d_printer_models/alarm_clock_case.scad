@@ -9,7 +9,6 @@ include <BOSL2/threading.scad>;
 //   screw - printed M10-style slotted screw. Passes through a clearance hole in the
 //           base and threads into the top half's back plate. Print head-down.
 // The base also has a downward-facing speaker pocket in its underside, at the front.
-// The top half has a second (top) speaker cavity at the back left, vented through the top.
 // Local axes: X = width, Y = front(0) to back, Z = up. The assembly is then
 // tilted back by `tilt` and dropped so the lowest point sits on Z=0.
 
@@ -93,7 +92,6 @@ vent_d       = 1.5;     // hole diameter
 vent_rows    = 4;     // rows of holes
 vent_pad     = 0.05;  // padding from the wall edges, as a fraction of its width
 vent_pitch   = 2.5;   // hole centre spacing, both along a row and between rows
-vent_spk_margin = 1;  // wall left between the outermost speaker vent holes and the speaker cavity's sides
 
 /* [Speaker pocket] */
 // Pocket in the underside of the base for a downward-facing speaker, at the front
@@ -179,26 +177,11 @@ module cable_cavity() {
         cube([x1 - x0, plate_in - front_lip, h]);
 }
 
-// Top speaker cavity: the cable cavity mirrored to the back left (print orientation),
-// i.e. left-hand side, against the print-back wall (local +Z). The vents in that wall
-// are extended over it and drilled down into it to let the sound out.
-spk_top_x0 = -(top_w/2 - wall);                    // outer (left) side of the cavity
-spk_top_x1 = -(in_w/2 - 1);                         // inner side, overlapping the screen pocket
-spk_top_z1 = out_h - wall - corner_r;              // roof of the cavity (local Z)
-
-module speaker_cavity()
-    translate([0, 0, out_h]) mirror([0, 0, 1]) mirror([1, 0, 0]) cable_cavity();
-
-// vent columns over the speaker cavity
-vent_spk_span = spk_top_x1 - spk_top_x0 - 2*vent_spk_margin - vent_d;
-vent_spk_cols = floor(vent_spk_span/vent_pitch) + 1;
-vent_spk_xc   = (spk_top_x0 + spk_top_x1)/2;
-
 module top_half() {
     difference() {
         union() {
             if (print_outer_wall == 1)
-                difference() { top_block(); top_pocket(); cable_cavity(); speaker_cavity(); }
+                difference() { top_block(); top_pocket(); cable_cavity(); }
             else
                 slab(top_w, out_h, out_r, plate_in, plate_wall, 0);
 
@@ -236,14 +219,6 @@ module top_half() {
                        vent_y_mid + (j - (vent_rows - 1)/2)*vent_pitch,
                        out_h - wall - e])   // start at the wall's inner face so the back bosses aren't drilled
                 zcyl(d=vent_d, l=wall + 1, anchor=BOTTOM, $fn=16);
-
-        // more vents over the top speaker cavity, run down through the material above it
-        if (print_outer_wall == 1)
-            for (i = [0 : vent_spk_cols - 1], j = [0 : vent_rows - 1])
-                translate([vent_spk_xc + (i - (vent_spk_cols - 1)/2)*vent_pitch,
-                           vent_y_mid + (j - (vent_rows - 1)/2)*vent_pitch,
-                           spk_top_z1 - e])
-                    zcyl(d=vent_d, l=out_h - spk_top_z1 + 1, anchor=BOTTOM, $fn=16);
 
         // threaded hole for the securing screw, through the boss and back plate
         translate([0, plate_in - mount_boss_h - 1, mount_z])
