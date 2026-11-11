@@ -35,6 +35,16 @@ boss_dz          = 51.39; // mm, boss centre spacing, front to back
 boss_right_inset = 10.34; // mm, right bosses' centre to the inside of the right wall
 boss_front_inset = 5.61;  // mm, front bosses' centre to the inside of the front wall
 
+/* [Friction bumps] */
+// Small ridges on the screen pocket walls (measured from the WT32-SC01 Plus desk case
+// back) that grip the screen by friction. Each protrudes bump_h into the pocket.
+bump_h       = 0.7;   // protrusion into the pocket
+bump_flat    = 0.2;   // flat step at the base of the ridge before it tapers to a point
+bump_w       = 1;     // ridge width along Y (depth)
+bump_len     = 7.6;   // ridge length along its wall
+bump_y_a     = 2.45;  // centre depth behind the front face, first set (top/bottom walls)
+bump_y_b     = 3.45;  // centre depth, second set (top/bottom walls, and left/right walls)
+
 /* [Shell] */
 wall         = 1.5;   // general shell thickness
 plate_wall   = 3;     // back plate of the top half
@@ -177,6 +187,30 @@ module cable_cavity() {
         cube([x1 - x0, plate_in - front_lip, h]);
 }
 
+// ridge prism: base on x=0, tip toward +X, runs along Z (centred), centred on Y=0
+module bump() {
+    linear_extrude(height=bump_len, center=true)
+        polygon([[-bump_flat, -bump_w/2], [bump_flat, -bump_w/2], [bump_h, 0],
+                 [bump_flat, bump_w/2], [-bump_flat, bump_w/2]]);
+}
+
+// friction ridges on the pocket walls. Pocket centre is (0, pocket_cz).
+// The right wall's lower ridge is omitted: it would sit in the cable cavity opening.
+module pocket_bumps() {
+    pz = wall + in_h;
+    cz = wall + in_h/2;
+    // bottom / top walls, ridges run along X
+    for (x = [-19.2, 19.2])
+        translate([x, bump_y_a, wall]) rotate([0, -90, 0]) bump();
+    for (x = [-31.7, 31.7])
+        translate([x, bump_y_b, pz]) rotate([0, 90, 0]) bump();
+    // left wall, ridges run along Z
+    for (dz = [-16.45, 16.85])
+        translate([-in_w/2, bump_y_b, cz + dz]) bump();
+    // right wall (upper ridge only)
+    translate([in_w/2, bump_y_b, cz + 16.85]) rotate([0, 0, 180]) bump();
+}
+
 module top_half() {
     difference() {
         union() {
@@ -184,6 +218,8 @@ module top_half() {
                 difference() { top_block(); top_pocket(); cable_cavity(); }
             else
                 slab(top_w, out_h, out_r, plate_in, plate_wall, 0);
+
+            if (print_outer_wall == 1) pocket_bumps();
 
             // solid bosses for the screen screws
             // (elongated along Z by the same offset as the screw slots)
