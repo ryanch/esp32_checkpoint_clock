@@ -17,7 +17,7 @@ print_outer_wall = 1;  // 1 = full top half, 0 = back plate + bosses only (fast 
 
 /* [Base options] */
 add_holes_for_feet  = true;   // true = rubber/printed foot pockets in the underside of the base, false = flat solid bottom
-add_speaker_cavity  = true;   // true = speaker pocket, cover recess, cover screw holes and wire hole; false = none of these
+add_speaker_cavity  = true;   // true = speaker pocket, cover screw holes and wire hole; false = none of these
 
 /* [Screen] */
 screen_w    = 92;    // mm, screen width
@@ -115,20 +115,18 @@ spk_w        = 80;    // speaker width (X)
 spk_l        = 40;    // speaker length (Y)
 spk_h        = 19.5;    // pocket depth (15mm speaker + 1mm spare)
 spk_clear    = 0.4;   // per-side clearance round the speaker
-spk_front    = 3.4;   // material left in front of the pocket (cover recess leaves 2mm at the front face)
-spk_wire_d   = 10;     // wire hole diameter
+spk_front    = 3.4;   // material left in front of the pocketspk_wire_d   = 10;     // wire hole diameter
 spk_wire_x   = 15;    // wire hole X, clear of the screwdriver bore at X=0
 spk_wire_y   = 30;    // wire hole Y, lands in the cable slot
 spk_wire_top = 45;    // wire hole top, inside the cable slot (its floor is ~42.6 here)
 
 /* [Speaker cover] */
-// 1mm perforated plate that closes the speaker pocket. It sits in a 1mm recess in the
-// underside of the base so its outer face is flush with Z=0, and is held by two printed
-// flat-head screws through rounded-triangle tabs on its left and right.
+// 1mm perforated plate that closes the speaker pocket. It sits directly against the flat
+// underside of the base (no recess, so it protrudes cover_thk below Z=0) and is held by two
+// printed flat-head screws through rounded-triangle tabs on its left and right.
 cover_thk     = 1;     // plate thickness
 cover_margin  = 3;     // plate overhang past the pocket at the sides and back (rests on the base)
-cover_y0      = 2.2;   // front edge of the plate: 2mm of base stays in front of the recess (2 + cover_clear)
-cover_clear   = 0.2;   // per-side gap between the plate and its recess
+cover_y0      = 2.2;   // front edge of the plate, set back from the base's front face
 cover_round   = 3;     // plate corner radius
 tab_r         = 13;    // tab circumradius (tab must leave a rim round the countersunk head)
 tab_round     = 3;     // tab corner radius
@@ -325,18 +323,17 @@ module full_outer() {
 module seat_block()
     slab(top_w + 2, out_h + 1 + seat_gap, out_r + 1, -1, top_depth + seat_gap + 1, -seat_gap);
 
-// rubber foot pockets: full-diameter pocket of foot_depth, then stepped 0.2mm layers that
-// shrink the opening so each layer only bridges a small overhang
+// rubber foot pockets: full-diameter pocket of foot_depth, topped by a 45 degree cone so the
+// ceiling needs no bridging
 foot_d      = 8;
 foot_depth  = 3;
 foot_edge   = 6;      // gap between the pocket and the edge of the bottom (keeps the printed feet' discs inside the outline)
-foot_layer  = 0.2;
+foot_ceil_d = 3;      // flat ceiling diameter at the top of the 45 degree cone (small enough to bridge easily)
 // printed feet: a stud that fills the pocket on top of a wider disc for surface area
 foot_fit_clear = 0.2;             // per-side clearance between stud and pocket
 foot_stud_h    = foot_depth;      // stud height (fills the pocket)
 foot_disc_d    = 14;              // disc diameter (radius < foot_edge + foot_d/2 so it never overhangs)
 foot_disc_h    = 2;               // disc thickness
-foot_steps  = [[1, 0.7], [0.7, 0.7], [0.35, 0.35]];   // opening half-size as a fraction of the radius, [x, y]
 // bottom outline in world XY: front edge y=0, back edge y=back_y, widths at those edges
 foot_front_x = top_w/2 - foot_edge - foot_d/2;
 foot_back_x  = back_w/2 - foot_edge - foot_d/2;
@@ -345,16 +342,10 @@ foot_back_y  = case_depth*cos(tilt) + back_h*sin(tilt) - foot_edge - foot_d/2;
 foot_pos = [for (sx = [-1, 1]) each [[sx*foot_front_x, foot_front_y], [sx*foot_back_x, foot_back_y]]];
 
 module foot_hole() {
-    r = foot_d/2;
     translate([0, 0, -e]) linear_extrude(foot_depth + e) circle(d=foot_d);
-    // 2D intersection inside the extrude keeps the 3D CSG tree flat so F5 preview works
-    for (i = [0 : len(foot_steps) - 1])
-        translate([0, 0, foot_depth + i*foot_layer - e])
-            linear_extrude(foot_layer + e)
-                intersection() {
-                    circle(d=foot_d);
-                    square([2*r*foot_steps[i][0], 2*r*foot_steps[i][1]], center=true);
-                }
+    // 45 degree cone above the pocket: every layer overhangs less than a line width, no bridging
+    translate([0, 0, foot_depth - e])
+        cyl(d1=foot_d, d2=foot_ceil_d, l=(foot_d - foot_ceil_d)/2 + e, anchor=BOTTOM);
 }
 
 // printed foot, print orientation: disc on the bed (Z=0), stud up
@@ -387,11 +378,9 @@ module base() {
             // floor of the screwdriver bore (accepted: small window, nothing rests there).
             translate([0, spk_front, -e])
                 cuboid([spk_w + 2*spk_clear, spk_l + 2*spk_clear, spk_h + e], anchor=FRONT+BOTTOM);
-            // flush recess for the speaker cover (plate + tabs), fully enclosed, 2mm of base in front
-            translate([0, 0, -e]) linear_extrude(cover_thk + e) cover_recess_2d();
-            // threaded holes for the cover screws, up from the recess floor
+            // threaded holes for the cover screws, up from the flat bottom face
             for (sx = [-1, 1])
-                translate([sx*tab_x, cover_cy, cover_thk - e])
+                translate([sx*tab_x, cover_cy, -e])
                     threaded_rod(d=cscrew_d, l=cscrew_len + 1.5, pitch=cscrew_pitch, internal=true,
                                  $slop=thread_slop, anchor=BOTTOM);
 
@@ -445,11 +434,6 @@ module cover_outline_2d() {
     translate([0, cover_cy]) rect([cover_w, cover_l], rounding=cover_round);
     for (sx = [-1, 1])
         translate([sx*tab_x, cover_cy]) mirror([sx < 0 ? 1 : 0, 0]) tab_2d();
-}
-
-// recess in the base: the outline grown by the clearance
-module cover_recess_2d() {
-    offset(delta=cover_clear) cover_outline_2d();
 }
 
 // staggered sound hole centres over the pocket opening
@@ -517,9 +501,9 @@ else {
     color("blue") base();
     // speaker cover: outer face down on Z=0, with its two screws (heads flush, shanks up)
     if (add_speaker_cavity) {
-        color("green") translate([0, 0, cover_thk]) mirror([0, 0, 1]) cover();
+        color("green") mirror([0, 0, 1]) cover();
         color("orange") for (sx = [-1, 1])
-            translate([sx*tab_x, cover_cy, cover_thk]) mirror([0, 0, 1]) cover_screw();
+            translate([sx*tab_x, cover_cy, 0]) mirror([0, 0, 1]) cover_screw();
     }
     // head seated against the back of the base wall, shank pointing forward (-Y)
     color("orange") tilted()
