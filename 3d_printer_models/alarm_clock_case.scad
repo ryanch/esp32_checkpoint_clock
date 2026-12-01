@@ -12,7 +12,7 @@ include <BOSL2/threading.scad>;
 // Local axes: X = width, Y = front(0) to back, Z = up. The assembly is then
 // tilted back by `tilt` and dropped so the lowest point sits on Z=0.
 
-part = "base";    // "assembly", "top" (print orientation), "base", "screw", "cover", "cover_screw" or "feet" (print orientation)
+part = "feet";    // "assembly", "top" (print orientation), "base", "screw", "cover", "cover_screw" or "feet" (print orientation)
 print_outer_wall = 1;  // 1 = full top half, 0 = back plate + bosses only (fast test print)
 
 /* [Base options] */
@@ -117,8 +117,9 @@ spk_h        = 19.5;    // pocket depth (15mm speaker + 1mm spare)
 spk_clear    = 0.4;   // per-side clearance round the speaker
 spk_front    = 3.4;   // material left in front of the pocketspk_wire_d   = 10;     // wire hole diameter
 spk_wire_x   = 15;    // wire hole X, clear of the screwdriver bore at X=0
-spk_wire_y   = 30;    // wire hole Y, lands in the cable slot
+spk_wire_y   = 33.5;    // wire hole Y, lands in the cable slot
 spk_wire_top = 45;    // wire hole top, inside the cable slot (its floor is ~42.6 here)
+spk_wire_d = 8;
 
 /* [Speaker cover] */
 // 1mm perforated plate that closes the speaker pocket. It sits directly against the flat
