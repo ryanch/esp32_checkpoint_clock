@@ -333,8 +333,8 @@ foot_ceil_d = 3;      // flat ceiling diameter at the top of the 45 degree cone 
 // printed feet: a stud that fills the pocket on top of a wider disc for surface area
 foot_fit_clear = 0.2;             // per-side clearance between stud and pocket
 foot_stud_h    = foot_depth;      // stud height (fills the pocket)
-foot_disc_d    = 14;              // disc diameter (radius < foot_edge + foot_d/2 so it never overhangs)
-foot_disc_h    = 2;               // disc thickness
+foot_disc_d    = 14*1.03;            // disc diameter (radius < foot_edge + foot_d/2 so it never overhangs)
+foot_disc_h    = 2*1.03;             // disc thickness
 // bottom outline in world XY: front edge y=0, back edge y=back_y, widths at those edges
 foot_front_x = top_w/2 - foot_edge - foot_d/2;
 foot_back_x  = back_w/2 - foot_edge - foot_d/2;
