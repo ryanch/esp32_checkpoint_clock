@@ -115,7 +115,7 @@ spk_w        = 80;    // speaker width (X)
 spk_l        = 40;    // speaker length (Y)
 spk_h        = 19.5;    // pocket depth (15mm speaker + 1mm spare)
 spk_clear    = 0.4;   // per-side clearance round the speaker
-spk_front    = 3.4;   // material left in front of the pocketspk_wire_d   = 10;     // wire hole diameter
+spk_front    = 7.4;   // material left in front of the pocket (thick enough to avoid a hull line on the front face)
 spk_wire_x   = 15;    // wire hole X, clear of the screwdriver bore at X=0
 spk_wire_y   = 33.5;    // wire hole Y, lands in the cable slot
 spk_wire_top = 45;    // wire hole top, inside the cable slot (its floor is ~42.6 here)
@@ -126,8 +126,8 @@ spk_wire_d = 8;
 // underside of the base (no recess, so it protrudes cover_thk below Z=0) and is held by two
 // printed flat-head screws through rounded-triangle tabs on its left and right.
 cover_thk     = 1;     // plate thickness
-cover_margin  = 3;     // plate overhang past the pocket at the sides and back (rests on the base)
-cover_y0      = 2.2;   // front edge of the plate, set back from the base's front face
+cover_margin  = 3;     // plate overhang past the pocket at the sides and front (rests on the base)
+cover_margin_back = 1.5;  // ... and at the back, kept short to clear the rear feet
 cover_round   = 3;     // plate corner radius
 tab_r         = 13;    // tab circumradius (tab must leave a rim round the countersunk head)
 tab_round     = 3;     // tab corner radius
@@ -177,7 +177,8 @@ zip_dzs  = [-(zip_d + zip_sep)/2, (zip_d + zip_sep)/2];   // hole offsets in Z (
 spk_px  = spk_w/2 + spk_clear;
 spk_py1 = spk_front + spk_l + 2*spk_clear;
 cover_w  = 2*(spk_px + cover_margin);
-cover_y1 = spk_py1 + cover_margin;
+cover_y0 = spk_front - cover_margin;
+cover_y1 = spk_py1 + cover_margin_back;
 cover_l  = cover_y1 - cover_y0;
 cover_cy = (cover_y0 + cover_y1)/2;
 tab_x    = cover_w/2 + tab_r/2 - 1;                // tab centre; its flat inner edge overlaps the plate by 1mm
@@ -329,6 +330,7 @@ module seat_block()
 foot_d      = 8;
 foot_depth  = 3;
 foot_edge   = 6;      // gap between the pocket and the edge of the bottom (keeps the printed feet' discs inside the outline)
+foot_back_edge = 4;   // smaller gap behind the rear pockets, to clear the speaker cover (disc still inside the outline)
 foot_ceil_d = 3;      // flat ceiling diameter at the top of the 45 degree cone (small enough to bridge easily)
 // printed feet: a stud that fills the pocket on top of a wider disc for surface area
 foot_fit_clear = 0.2;             // per-side clearance between stud and pocket
@@ -339,7 +341,7 @@ foot_disc_h    = 2*1.03;             // disc thickness
 foot_front_x = top_w/2 - foot_edge - foot_d/2;
 foot_back_x  = back_w/2 - foot_edge - foot_d/2;
 foot_front_y = foot_edge + foot_d/2;
-foot_back_y  = case_depth*cos(tilt) + back_h*sin(tilt) - foot_edge - foot_d/2;
+foot_back_y  = case_depth*cos(tilt) + back_h*sin(tilt) - foot_back_edge - foot_d/2;
 foot_pos = [for (sx = [-1, 1]) each [[sx*foot_front_x, foot_front_y], [sx*foot_back_x, foot_back_y]]];
 
 module foot_hole() {
@@ -378,7 +380,8 @@ module base() {
             // speaker pocket, open underneath. The back of its ceiling breaks into the
             // floor of the screwdriver bore (accepted: small window, nothing rests there).
             translate([0, spk_front, -e])
-                cuboid([spk_w + 2*spk_clear, spk_l + 2*spk_clear, spk_h + e], anchor=FRONT+BOTTOM);
+                cuboid([spk_w + 2*spk_clear, spk_l + 2*spk_clear, spk_h + e],
+                       anchor=FRONT+BOTTOM);
             // threaded holes for the cover screws, up from the flat bottom face
             for (sx = [-1, 1])
                 translate([sx*tab_x, cover_cy, -e])
