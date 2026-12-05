@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-How the firmware is built and laid out, and how to add your own theme. The UI also builds for the desktop with SDL2, so **you can develop themes without the hardware**.
+How the firmware is built and laid out, and how to add your own theme. To build a clock, start with the [Instructables guide](https://www.instructables.com/preview/ET80Y50MX5EZJLV/). The UI also builds for the desktop with SDL2, so **you can develop themes without the hardware**.
 
 - [Building from source](#building-from-source)
 - [Add a theme](#add-a-theme)
@@ -51,7 +51,7 @@ On the desktop, settings are kept in memory only, and the network and NTP use th
 
 ### Regenerating the demo GIFs
 
-The animations in the README are recorded from the desktop UI. The `native_demo` environment is a headless build (`src/demo/`) that runs on a virtual clock with pretend WiFi, plays scripted notifications, taps and key presses, and writes every frame. [`tools/demo/make_demo.py`](../tools/demo/make_demo.py) holds the storyboard (times, theme order, texts), records it and encodes `docs/images/demo.gif`, plus an MP4 in `temp/demo/`. [`tools/demo/make_wifi_video.py`](../tools/demo/make_wifi_video.py) does the same for the WiFi setup walkthrough, `docs/images/wifi_setup.gif`.
+The animations in `docs/images/` are recorded from the desktop UI. The `native_demo` environment is a headless build (`src/demo/`) that runs on a virtual clock with pretend WiFi, plays scripted notifications, taps and key presses, and writes every frame. [`tools/demo/make_demo.py`](../tools/demo/make_demo.py) holds the storyboard (times, theme order, texts), records it and encodes `docs/images/demo.gif`, plus an MP4 in `temp/demo/`. [`tools/demo/make_wifi_video.py`](../tools/demo/make_wifi_video.py) does the same for the WiFi setup walkthrough, [`docs/images/wifi_setup.gif`](images/wifi_setup.gif).
 
 ```sh
 brew install sdl2 ffmpeg gifsicle

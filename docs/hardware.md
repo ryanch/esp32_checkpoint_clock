@@ -2,10 +2,26 @@
 
 [← Back to the README](../README.md)
 
+For printing and assembly steps, follow the [Instructables guide](https://www.instructables.com/preview/ET80Y50MX5EZJLV/).
+
+- [Parts list](#parts-list)
 - [The board](#the-board)
 - [Speaker](#speaker)
 - [Printing](#printing)
 - [Remixing the case](#remixing-the-case)
+
+## Parts list
+
+| Part | Qty | Notes |
+| --- | --- | --- |
+| [WT32-SC01 Plus](https://www.robotshop.com/products/wt32-sc01-plus-esp32-development-board-w-35inch-lcd-ips-display-touch-screen) | 1 | See [The board](#the-board). |
+| USB-C cable | 1 | Must carry data, for flashing. |
+| PLA filament | | Case parts. |
+| TPU filament and super glue | | Feet. |
+| Flat-head screwdriver | 1 | For the printed screws. |
+| *Optional:* [speaker](https://a.co/d/0begfntw) | 1 | See [Speaker](#speaker). |
+| *Optional:* [JST 1.25 mm 2-pin speaker cable](https://a.co/d/0h1RgkAp) | 1 | Only if the speaker has a different plug, plus heat shrink or electrical tape for the joints. |
+| *Optional:* Command strip or glue | | Holds the speaker in place. |
 
 ## The board
 
@@ -26,29 +42,32 @@ The speaker is optional. Without it, everything works except the alarm songs.
 What to look for:
 
 - **3 W, 4 Ω** (8 Ω also works, just quieter).
-- **JST 1.25 mm 2-pin plug.** This is the one detail that matters: it's the plug that fits the board's SPK port.
+- **JST 1.25 mm 2-pin plug**, which fits the board's SPK port.
 - **No larger than 80 × 40 × 15 mm**, so it fits the pocket under the base.
 
-*TODO: speaker link.*
-
-They can be hard to find by name. These searches help: "*3W 4ohm speaker JST 1.25*", "*MX1.25 2P speaker*", "*micro JST 1.25 speaker ESP32*". Speakers sold as accessories for ESP32 display boards or small robot kits often have the right plug.
-
-**Can't find one with the right plug?** Buy a pack of JST 1.25 mm 2-pin pigtail cables and splice or crimp one onto any small 4 Ω speaker. Polarity doesn't matter for a single speaker.
-
-**Fitting it:** the speaker sits face-down in the pocket in the underside of the base. Its wire goes up through the hole in the pocket's ceiling, into the cable channel, and plugs into SPK with the USB cable (README step 3).
+[This speaker](https://a.co/d/0begfntw) works well but has the wrong connector, so splice on a [JST 1.25 mm 2-pin cable](https://a.co/d/0h1RgkAp).
 
 ## Printing
 
-- **Parts:** top, base and screw. [Download from Printables](TODO-printables-url). They're already oriented for printing.
-- **Material:** PLA. **Settings:** your printer's defaults. *(TODO: confirm supports and infill.)*
-- **Screen screws:** 2 × M2 × 12 mm. They pass through clearance holes in the back plate and thread into the screen's standoffs.
+[Download the print files from Printables](https://www.printables.com/model/1939575-checkpoint-clock). How to print them is covered in the [Instructables guide](https://www.instructables.com/preview/ET80Y50MX5EZJLV/).
+
+| Part | Qty | Material | `part` value in the `.scad` file |
+| --- | --- | --- | --- |
+| Base | 1 | PLA | `base` |
+| Top | 1 | PLA | `top` |
+| Big screw | 1 | PLA | `screw` |
+| Speaker cover | 1 | PLA | `cover` |
+| Small screws | 2 | PLA | `cover_screw` |
+| Feet | 4 | TPU | `feet` |
+
+The screen is held in the top part by friction ridges on the pocket walls.
 
 Fit problems:
 
 | Problem | Fix (in the `.scad` file) |
 | --- | --- |
-| Printed screw too tight or too loose in the top part | `thread_slop` (bigger = looser) |
-| Screen too tight or rattles in its pocket | `fit_clear` (per-side clearance) |
+| Printed screws too tight or too loose | `thread_slop` (bigger = looser) |
+| Screen too tight or rattles in its pocket | `fit_clear` (per-side clearance), `bump_h` (how far the friction ridges protrude) |
 | Top part doesn't sit flush on the base | `seat_gap` |
 
 ## Remixing the case
@@ -57,7 +76,7 @@ The case is a single parametric [OpenSCAD](https://openscad.org) file: [`3d_prin
 
 **Requires** the [BOSL2](https://github.com/BelfrySCAD/BOSL2) library (for the threads). Install it in your OpenSCAD libraries folder.
 
-**Pick the part** with the `part` variable at the top: `"top"`, `"base"` and `"screw"` are in print orientation, and `"assembly"` shows them together. `print_outer_wall = 0` prints just the back plate and bosses, which is a fast way to test the screen fit.
+**Pick the part** with the `part` variable at the top, using the values in the [table above](#printing); `"assembly"` shows the case put together. `print_outer_wall = 0` prints just the back plate and bosses, which is a fast way to test the screen fit. `3d_printer_models/export_all.sh` exports every printable part to 3MF.
 
 Parameters are grouped into `/* [Section] */` blocks, so they show up as sliders in OpenSCAD's **Customizer** (Window → Customizer). The useful ones:
 
@@ -71,6 +90,7 @@ Parameters are grouped into `/* [Section] */` blocks, so they show up as sliders
 | `screw_d`, `screw_pitch`, `thread_slop` | The printed screw that holds the top to the base |
 | `cable_d`, `cable_exit_x`, `cable_exit_z` | The USB cable path and where it leaves the back |
 | `spk_w`, `spk_l`, `spk_h` | The speaker pocket under the base |
+| `add_speaker_cavity`, `add_holes_for_feet` | Turn the speaker pocket or the foot pockets off |
 | `vent_*` | Ventilation holes |
 
 The file also has a zip-tie loop next to the cable hole in the back plate, which gives the USB cable some strain relief.

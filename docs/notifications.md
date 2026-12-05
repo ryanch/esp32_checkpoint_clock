@@ -6,11 +6,9 @@ Send short messages to the clock from Home Assistant, a shell script, or anythin
 
 **[See what they look like → live preview](https://ryanch.github.io/esp32_checkpoint_clock/notifications_preview.html)**: type a message and watch it render on a mock clock.
 
-![Notifications on the clock](images/notifications_clock.jpg)
-
 ## Setup
 
-The clock subscribes to one MQTT topic and shows each message published to it as a notification. Set the broker in Settings → Notifications → Configure: host, port (default 1883), topic (default `checkpoint/notify`) and, if the broker needs a login (Home Assistant's Mosquitto add-on does by default), username and password. An empty host turns notifications off.
+You need an MQTT broker on your network (Home Assistant users can use the Mosquitto add-on). The clock subscribes to one MQTT topic and shows each message published to it as a notification. Set the broker in Settings → Notifications → Configure: host, port (default 1883), topic (default `checkpoint/notify`) and, if the broker needs a login (Home Assistant's Mosquitto add-on does by default), username and password. An empty host turns notifications off.
 
 Message format: a single digit for the icon, a space, then the text (up to 100 characters; longer text is cut off). A message without the leading digit uses the bell icon.
 
@@ -30,6 +28,13 @@ Message format: a single digit for the icon, a space, then the text (up to 100 c
 | 7 | wifi | Network |
 | 8 | battery | Battery |
 | 9 | cloud | Weather |
+
+## Reading and clearing
+
+- A notification without a corner puts a red dot on the clock face while unread. Tap it to open the list, which is newest first with four per page.
+- Opening a notification marks it read, as does leaving the list with Back for those that were shown. Delete removes it.
+- The clock keeps the newest 16. After that, each new one replaces the oldest.
+- Notifications are held in memory only, so a restart clears them.
 
 ## Corner statuses
 
@@ -79,6 +84,19 @@ data:
 ```
 
 From a shell: `mosquitto_pub -h <broker> -u <user> -P <password> -t checkpoint/notify -m "1 Dinner at 7?"`.
+
+## Delivery and connection
+
+- The clock speaks MQTT 3.1.1 over plain TCP. TLS isn't supported.
+- It subscribes to the one configured topic, and its client ID is `checkpoint-clock-` followed by six hex digits from its MAC address.
+- Messages sent while the clock is off or disconnected are not delivered later.
+- It reconnects by itself. Payloads over 256 bytes are cut before parsing, and a very large burst can drop messages.
+
+## Troubleshooting
+
+Settings shows the connection status: Not configured, Waiting for WiFi, Connecting, Connected, Login failed or Error. Connection problems also arrive as notifications (Network icon, starting with `MQTT:`) that explain what failed, such as an unknown host, a refused login or no answer from the broker.
+
+If it says Connected but nothing appears, check that the topic matches exactly and that you're publishing with `retain: false`.
 
 ## Testing without Home Assistant
 
