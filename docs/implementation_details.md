@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-How the firmware is built and laid out, and how to add your own theme. To build a clock, start with the [Instructables guide](https://www.instructables.com/preview/ET80Y50MX5EZJLV/). The UI also builds for the desktop with SDL2, so **you can develop themes without the hardware**.
+How the firmware is built and laid out, and how to add your own theme. To build a clock, start with the [Instructables guide](https://www.instructables.com/ESP32-Flip-Clock-With-Touchscreen-Checkpoint-Clock/). The UI also builds for the desktop with SDL2, so **you can develop themes without the hardware**.
 
 - [Building from source](#building-from-source)
 - [Add a theme](#add-a-theme)

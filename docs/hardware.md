@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-For printing and assembly steps, follow the [Instructables guide](https://www.instructables.com/preview/ET80Y50MX5EZJLV/).
+For printing and assembly steps, follow the [Instructables guide](https://www.instructables.com/ESP32-Flip-Clock-With-Touchscreen-Checkpoint-Clock/).
 
 - [Parts list](#parts-list)
 - [The board](#the-board)
@@ -49,7 +49,7 @@ What to look for:
 
 ## Printing
 
-[Download the print files from Printables](https://www.printables.com/model/1939575-checkpoint-clock). How to print them is covered in the [Instructables guide](https://www.instructables.com/preview/ET80Y50MX5EZJLV/).
+[Download the print files from Printables](https://www.printables.com/model/1939575-esp32-flip-clock-with-touchscreen-checkpoint-clock). How to print them is covered in the [Instructables guide](https://www.instructables.com/ESP32-Flip-Clock-With-Touchscreen-Checkpoint-Clock/).
 
 | Part | Qty | Material | `part` value in the `.scad` file |
 | --- | --- | --- | --- |

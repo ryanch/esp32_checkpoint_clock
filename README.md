@@ -19,10 +19,10 @@ Themes: Checkpoint (default), Blocks, Rocks, Cheese Chase and Fractal.
 
 ## Build one
 
-**[Follow the step-by-step guide on Instructables](https://www.instructables.com/preview/ET80Y50MX5EZJLV/)**: flashing from your browser, printing, assembly and first-time setup. No soldering or coding needed.
+**[Follow the step-by-step guide on Instructables](https://www.instructables.com/ESP32-Flip-Clock-With-Touchscreen-Checkpoint-Clock/)**: flashing from your browser, printing, assembly and first-time setup. No soldering or coding needed.
 
 - **[Web flasher](https://ryanch.github.io/esp32_bin_loader/index.html)**: pick **Checkpoint Clock** (Chrome or Edge).
-- **[Print files on Printables](https://www.printables.com/model/1939575-checkpoint-clock)**
+- **[Print files on Printables](https://www.printables.com/model/1939575-esp32-flip-clock-with-touchscreen-checkpoint-clock)**
 - **Building the firmware yourself?** See [Building from source](docs/implementation_details.md#building-from-source).
 
 ## Hardware
