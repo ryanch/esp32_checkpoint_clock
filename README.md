@@ -4,6 +4,8 @@
 
 ![Checkpoint Clock on a desk](docs/images/hero.jpg)
 
+![The clock turning to the calendar, its five themes and a notification being opened](docs/images/demo.gif)
+
 ## What it does
 
 - **Flip clock** with five animated themes to pick from on the device.
@@ -42,6 +44,8 @@ Do this first, before printing anything, so you see it working right away.
 1. Plug the board into your computer with the USB-C cable.
 2. In Chrome or Edge, open the **[web flasher](https://ryanch.github.io/esp32_bin_loader/index.html)**, pick **Checkpoint Clock** and click **Connect & Flash**.
 3. When the clock starts, tap the left side of the screen, then the **gear**. Under **WiFi Settings** tap **Configure** and enter your network, then set your **Timezone**.
+
+![From the clock to Settings, entering the WiFi network and password, and connecting](docs/images/wifi_setup.gif)
 
 ![Flashing in the browser](docs/images/step1_flash.jpg)
 

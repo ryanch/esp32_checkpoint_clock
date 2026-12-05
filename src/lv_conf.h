@@ -98,6 +98,9 @@
     #ifdef ARDUINO
     #define LV_TICK_CUSTOM_INCLUDE "Arduino.h"         /*Header for the system time function*/
     #define LV_TICK_CUSTOM_SYS_TIME_EXPR (millis())    /*Expression evaluating to current system time in ms*/
+    #elif defined(DEMO_RECORD)
+    #define LV_TICK_CUSTOM_INCLUDE "demo/demo_tick.h"  /*Virtual clock of the demo recorder*/
+    #define LV_TICK_CUSTOM_SYS_TIME_EXPR (demo_tick_ms())
     #else
     #define LV_TICK_CUSTOM_INCLUDE <SDL.h>
     #define LV_TICK_CUSTOM_SYS_TIME_EXPR (SDL_GetTicks())

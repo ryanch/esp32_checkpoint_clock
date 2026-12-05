@@ -24,6 +24,14 @@ pio device monitor
 
 After uploading, the device may not restart by itself (a known ESP32 library bug). Reset it manually.
 
+### Publishing to the web flasher
+
+```sh
+python3 tools/publish_web_flasher.py
+```
+
+This builds the firmware and copies the images, with the flash offsets PlatformIO reports, into the web flasher repo (`--flasher-dir` if it isn't in the default location). Test the flasher, then commit and push that repo. The build includes any uncommitted changes.
+
 ### On the desktop (SDL2)
 
 ```sh
@@ -40,6 +48,17 @@ Desktop-only environment variables:
 The desktop build has no MQTT client: each line typed into the terminal (or piped in) arrives as a notification, e.g. `3 Standup moved to 10:30`.
 
 On the desktop, settings are kept in memory only, and the network and NTP use the host's network.
+
+### Regenerating the demo GIFs
+
+The animations in the README are recorded from the desktop UI. The `native_demo` environment is a headless build (`src/demo/`) that runs on a virtual clock with pretend WiFi, plays scripted notifications, taps and key presses, and writes every frame. [`tools/demo/make_demo.py`](../tools/demo/make_demo.py) holds the storyboard (times, theme order, texts), records it and encodes `docs/images/demo.gif`, plus an MP4 in `temp/demo/`. [`tools/demo/make_wifi_video.py`](../tools/demo/make_wifi_video.py) does the same for the WiFi setup walkthrough, `docs/images/wifi_setup.gif`.
+
+```sh
+brew install sdl2 ffmpeg gifsicle
+python3 -m venv temp/demo-venv && temp/demo-venv/bin/pip install pillow
+temp/demo-venv/bin/python tools/demo/make_demo.py
+temp/demo-venv/bin/python tools/demo/make_wifi_video.py
+```
 
 ## Add a theme
 
