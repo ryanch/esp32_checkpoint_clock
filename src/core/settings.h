@@ -11,6 +11,7 @@
 #define MQTT_PASS_MAX 64
 #define MQTT_DEFAULT_PORT 1883
 #define MQTT_DEFAULT_TOPIC "checkpoint/notify"
+#define ALARM_ALL_DAYS 0x7F
 
 // User-adjustable settings, shared by every screen. Loaded from persistent storage
 // (ESP32 NVS) once at startup into an in-memory cache; reads never touch storage.
@@ -20,6 +21,10 @@ struct app_settings {
   uint8_t night_bright = 20;  // backlight %, 0-100
   uint8_t volume = 60;        // alarm volume %, 0-100
   uint8_t alarm_song = 1;     // index into songs[] (assets/songs.h); 1 = Fur Elise
+  bool alarm_on = false;      // the wake alarm (see core/alarm.h); separate from the countdown
+  uint8_t alarm_hour = 7;     // 0-23
+  uint8_t alarm_min = 0;      // 0-59
+  uint8_t alarm_days = ALARM_ALL_DAYS;  // bit n = weekday n, 0 = Sunday
   uint8_t night_start = 22;   // hour, 1-24 (24 = midnight), always 24-hour
   uint8_t night_end = 6;      // hour, 1-24
   bool use_24h = false;       // display format only; time is always kept internally as 0-23
@@ -56,6 +61,7 @@ void settings_set_day_bright(int pct);
 void settings_set_night_bright(int pct);
 void settings_set_volume(int pct);
 void settings_set_alarm_song(int index);  // clamped to the song list
+void settings_set_wake_alarm(bool on, int hour, int min, int days);
 void settings_set_night_start(int hour);
 void settings_set_night_end(int hour);
 void settings_set_use_24h(bool use_24h);

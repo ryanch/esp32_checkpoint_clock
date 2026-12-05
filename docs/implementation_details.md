@@ -109,6 +109,7 @@ Key pieces:
 
 - **State machine** (`core/app_state.*`): navigation lives in `next_state()`, cube directions in `routes[]`, and screens are registered in the `screens[]` table. Timer expiry and screen timeouts are checked in `app_state_poll()`.
 - **Time** (`core/clock_time.*`): a UTC base anchored to the LVGL tick. It starts from the system time if set, otherwise from build time, until NTP syncs (at startup and every 12 hours). `CLOCK_DEMO_SPEED` fast-forwards it for testing.
+- **Wake alarm** (`core/alarm.*`, `screens/alarm_screen.*`): checked once a second; it fires when the clock enters the set minute and rings on the themed Timer Display. A clock correction that jumps past that minute skips it. The desktop build doesn't keep it between runs.
 - **Sound** (`core/sound.*`): a small synth with 8 sine voices and a piano-like envelope that plays a note list. No audio files or SD card needed.
 - **Settings** (`core/settings.*`): cached in memory, written to NVS on change. The WiFi and MQTT passwords are kept private to the network and MQTT modules.
 - **Notifications** (`core/notifications.*`, `core/mqtt.*`): a newest-first array of 16 in PSRAM (lost on restart), touched only on the LVGL thread. The esp-mqtt client runs on its own task and only copies payloads into a FreeRTOS queue, which a 200 ms LVGL timer drains (never waiting). (Re)starting the client runs on a separate worker task, so a slow broker can't stall the UI. Screens redraw when `notifications_revision()` changes. Message format: [notifications.md](notifications.md).

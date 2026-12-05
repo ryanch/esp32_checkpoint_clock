@@ -101,7 +101,7 @@ lv_obj_t *ui_panel(lv_obj_t *parent, lv_coord_t x, lv_coord_t y, lv_coord_t w, l
   return panel;
 }
 
-// Places a corner button on its backing panel, X_MARGIN from the screen edges.
+// Places an edge button on its backing panel, X_MARGIN from the screen edges it touches.
 static void place_corner(lv_obj_t *parent, lv_obj_t *btn, lv_align_t align, int sx, int sy) {
   const lv_coord_t pad = X_MARGIN - 4;  // panel sits 4px from the screen corner
   lv_obj_t *panel = ui_panel(parent, 0, 0, X_SIZE + 2 * pad, X_SIZE + 2 * pad);
@@ -110,7 +110,8 @@ static void place_corner(lv_obj_t *parent, lv_obj_t *btn, lv_align_t align, int 
   lv_obj_align(btn, align, sx * X_MARGIN, sy * X_MARGIN);
 }
 
-lv_obj_t *ui_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click, bool right) {
+static lv_obj_t *icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click,
+                             lv_align_t align, int sx) {
   lv_obj_t *btn = ui_button(parent, X_SIZE, X_SIZE, &font_oswald_30, "", on_click, NULL);
   lv_obj_t *img = lv_img_create(btn);
   lv_img_set_src(img, icon);
@@ -118,9 +119,17 @@ lv_obj_t *ui_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb
   lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
   lv_obj_center(img);
   lv_obj_move_to_index(img, 1);  // under the hinge, if any (label 0, img 1, hinge 2)
-  if (right) place_corner(parent, btn, LV_ALIGN_BOTTOM_RIGHT, -1, -1);
-  else place_corner(parent, btn, LV_ALIGN_BOTTOM_LEFT, 1, -1);
+  place_corner(parent, btn, align, sx, -1);
   return btn;
+}
+
+lv_obj_t *ui_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click, bool right) {
+  return icon_button(parent, icon, on_click, right ? LV_ALIGN_BOTTOM_RIGHT : LV_ALIGN_BOTTOM_LEFT,
+                     right ? -1 : 1);
+}
+
+lv_obj_t *ui_bottom_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click) {
+  return icon_button(parent, icon, on_click, LV_ALIGN_BOTTOM_MID, 0);
 }
 
 // Draws the button's triangle; user data is non-NULL for an up arrow.

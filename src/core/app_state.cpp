@@ -1,9 +1,12 @@
 #include "app_state.h"
 
+#include "core/alarm.h"
+#include "core/brightness.h"
 #include "core/countdown.h"
 #include "core/log.h"
 #include "core/settings.h"
 #include "core/sound.h"
+#include "screens/alarm_screen.h"
 #include "screens/mqtt_config_screen.h"
 #include "screens/notification_detail_screen.h"
 #include "screens/notifications_screen.h"
@@ -29,19 +32,21 @@ static const screen_ops *screens[STATE_COUNT] = {
   /* STATE_NOTIFICATIONS   */ &notifications_screen,
   /* STATE_NOTIFICATION_DETAIL */ &notification_detail_screen,
   /* STATE_MQTT_CONFIG     */ &mqtt_config_screen,
+  /* STATE_ALARM_SET       */ &alarm_screen,
 };
 static const timer_screen_ops *timer;  // the themed Timer Display, with its alarm hooks
 
 static const char *const state_names[STATE_COUNT] = {
   "TIME_DISPLAY", "DATE_DISPLAY", "TIMER_SELECTION", "TIMER_DISPLAY", "SETTINGS", "WIFI_CONFIG",
-  "NOTIFICATIONS", "NOTIFICATION_DETAIL", "MQTT_CONFIG",
+  "NOTIFICATIONS", "NOTIFICATION_DETAIL", "MQTT_CONFIG", "ALARM_SET",
 };
 
 #define DATE_SHOW_MS (60 * 1000LL)
 #define ALARM_PASSES 2          // the alarm plays its song twice, then ends
 #define ALARM_SLACK_MS 10000LL  // ends anyway this long after the song should have
 #define MAX_TIME_STEP_S 120  // larger steps between seconds are clock jumps
-#define NOTIFY_IDLE_MS (2 * 60 * 1000LL)  // notification screens return to the clock after this
+#define IDLE_MS (2 * 60 * 1000LL)  // notification and alarm setup screens return to the clock after this
+#define WAKE_MIN_BRIGHT 30  // a ringing wake alarm is shown at least this bright (%)
 
 static lv_obj_t *screen_objs[STATE_COUNT];
 static app_state current = STATE_TIME_DISPLAY;
@@ -49,9 +54,11 @@ static clock_time_t last_time;
 static bool transitioning;     // events are ignored while a screen transition runs
 static int64_t entered_at_ms;  // when the current state was entered
 static int64_t alarm_max_ms;   // the alarm ends after this even if the song is still on
+static bool wake_pending;      // the wake alarm is due and not yet ringing
 
 // Navigation table. Returns `s` itself when the event has no effect in that state.
 static app_state next_state(app_state s, app_event ev) {
+  if (ev == EV_WAKE_ALARM) return STATE_TIMER_DISPLAY;
   switch (s) {
     case STATE_TIME_DISPLAY:
       if (ev == EV_TOUCH_LEFT) return STATE_TIMER_SELECTION;
@@ -76,8 +83,13 @@ static app_state next_state(app_state s, app_event ev) {
     case STATE_TIMER_SELECTION:
       if (ev == EV_TIMER_SELECTED) return STATE_TIMER_DISPLAY;
       if (ev == EV_OPEN_SETTINGS) return STATE_SETTINGS;
+      if (ev == EV_OPEN_ALARM) return STATE_ALARM_SET;
       if (ev == EV_OPEN_NOTIFICATIONS) return STATE_NOTIFICATIONS;
       if (ev == EV_EXIT) return STATE_TIME_DISPLAY;
+      break;
+    case STATE_ALARM_SET:
+      if (ev == EV_EXIT) return STATE_TIMER_SELECTION;
+      if (ev == EV_IDLE_TIMEOUT) return STATE_TIME_DISPLAY;
       break;
     case STATE_SETTINGS:
       if (ev == EV_EXIT) return STATE_TIMER_SELECTION;
@@ -113,6 +125,8 @@ static const cube_route routes[] = {
   {STATE_TIMER_SELECTION, STATE_TIMER_DISPLAY, CUBE_RIGHT},
   {STATE_TIMER_SELECTION, STATE_TIME_DISPLAY, CUBE_LEFT},
   {STATE_TIMER_SELECTION, STATE_SETTINGS, CUBE_RIGHT},
+  {STATE_TIMER_SELECTION, STATE_ALARM_SET, CUBE_RIGHT},
+  {STATE_ALARM_SET, STATE_TIMER_SELECTION, CUBE_LEFT},
   {STATE_SETTINGS, STATE_TIMER_SELECTION, CUBE_LEFT},
   {STATE_SETTINGS, STATE_WIFI_CONFIG, CUBE_RIGHT},
   {STATE_WIFI_CONFIG, STATE_SETTINGS, CUBE_LEFT},
@@ -192,7 +206,10 @@ bool app_state_post(app_event ev) {
   }
   APP_LOG("state: %s -> %s", state_names[current], state_names[next]);
   screens[current]->leave();
-  if (current == STATE_TIMER_DISPLAY) sound_stop();  // alarm dismissed or timed out
+  if (current == STATE_TIMER_DISPLAY) {  // alarm dismissed or timed out
+    sound_stop();
+    brightness_end_preview();
+  }
   app_state prev = current;
   current = next;
   activate(current, &prev);
@@ -219,14 +236,41 @@ void app_state_on_time(const clock_time_t *now) {
   last_time = *now;
   screens[current]->on_time(now);
   if (current == STATE_TIME_DISPLAY) notify_badge_refresh();
+  if (wake_alarm_due(now)) wake_pending = true;
 
   if (crossed_quarter_hour(now)) app_state_post(EV_QUARTER_HOUR);
+}
+
+// Switches the Timer Display into alarm mode and plays the alarm song.
+static void start_ringing(void) {
+  timer->start_alarm();  // no effect if it is already in alarm mode
+  const int song = settings().alarm_song;
+  sound_set_volume(settings().volume);
+  sound_play(song, ALARM_PASSES);
+  alarm_max_ms = timer->alarm_elapsed_ms() + sound_length_ms(song, ALARM_PASSES) + ALARM_SLACK_MS;
+}
+
+// Rings the wake alarm on the Timer Display, ending any countdown there.
+static void ring_wake_alarm(void) {
+  countdown_cancel();
+  const int day = settings().day_bright;  // the night level may be too dim, or off
+  brightness_preview((uint8_t)(day > WAKE_MIN_BRIGHT ? day : WAKE_MIN_BRIGHT));
+  start_ringing();
 }
 
 // Level-triggered: if a post is refused because a transition is running, the same
 // condition is still true on the next tick and gets posted again.
 void app_state_poll(void) {
   if (transitioning) return;
+  if (wake_pending) {
+    if (current != STATE_TIMER_DISPLAY) {
+      app_state_post(EV_WAKE_ALARM);  // rings once the screen has arrived
+    } else {
+      wake_pending = false;
+      ring_wake_alarm();
+    }
+    return;
+  }
   const int64_t shown_ms = time_source_uptime_ms() - entered_at_ms;
   switch (current) {
     case STATE_TIMER_DISPLAY:
@@ -236,11 +280,7 @@ void app_state_poll(void) {
         // Normally the end of the song; the time limit covers a stalled audio output.
         if (!sound_playing() || timer->alarm_elapsed_ms() >= alarm_max_ms) app_state_post(EV_ALARM_TIMEOUT);
       } else if (countdown_active() && countdown_remaining_ms() <= 0) {
-        timer->start_alarm();
-        const int song = settings().alarm_song;
-        sound_set_volume(settings().volume);
-        sound_play(song, ALARM_PASSES);
-        alarm_max_ms = sound_length_ms(song, ALARM_PASSES) + ALARM_SLACK_MS;
+        start_ringing();
       }
       break;
     case STATE_DATE_DISPLAY:
@@ -248,8 +288,9 @@ void app_state_poll(void) {
       break;
     case STATE_NOTIFICATIONS:
     case STATE_NOTIFICATION_DETAIL:
-      // Don't leave the clock showing a list nobody is looking at. (Doesn't mark anything read.)
-      if (shown_ms >= NOTIFY_IDLE_MS && lv_disp_get_inactive_time(NULL) >= NOTIFY_IDLE_MS) {
+    case STATE_ALARM_SET:
+      // Don't leave the clock showing a screen nobody is using. (Doesn't mark anything read.)
+      if (shown_ms >= IDLE_MS && lv_disp_get_inactive_time(NULL) >= IDLE_MS) {
         app_state_post(EV_IDLE_TIMEOUT);
       }
       break;

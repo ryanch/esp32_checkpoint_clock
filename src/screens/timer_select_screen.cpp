@@ -23,11 +23,13 @@
 #define TOUCH_PAD 8  // extra invisible hit area around each card
 
 // Palette accents (themes with accents): X, the three choices left to right, the gear,
-// the notifications button.
+// the notifications button, the alarm bell.
 #define ACCENT_X 0
 #define ACCENT_CHOICE0 1
 #define ACCENT_GEAR 4
 #define ACCENT_NOTIFY 5
+#define ACCENT_ALARM 6
+#define NOTIFY_ICON_BELL 0
 #define NOTIFY_ICON_MESSAGE 1  // the speech bubble
 
 static lv_obj_t *hour_btns[CHOICE_COUNT];
@@ -90,6 +92,10 @@ static void on_settings(lv_event_t *) {
   app_state_post(EV_OPEN_SETTINGS);
 }
 
+static void on_alarm(lv_event_t *) {
+  app_state_post(EV_OPEN_ALARM);
+}
+
 static void on_notifications(lv_event_t *) {
   notifications_screen_open();
 }
@@ -129,6 +135,7 @@ static lv_obj_t *create(void) {
 
   ui_set_accent(ui_icon_button(scr, &icon_gear, on_settings), ACCENT_GEAR);
   ui_set_accent(ui_icon_button(scr, notify_icon(NOTIFY_ICON_MESSAGE, true), on_notifications, true), ACCENT_NOTIFY);
+  ui_set_accent(ui_bottom_icon_button(scr, notify_icon(NOTIFY_ICON_BELL, true), on_alarm), ACCENT_ALARM);
   ui_set_accent(ui_x_button(scr, on_exit), ACCENT_X);
   return scr;
 }

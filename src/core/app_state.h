@@ -12,6 +12,7 @@ enum app_state {
   STATE_NOTIFICATIONS,
   STATE_NOTIFICATION_DETAIL,
   STATE_MQTT_CONFIG,
+  STATE_ALARM_SET,
   STATE_COUNT
 };
 
@@ -31,7 +32,9 @@ enum app_event {
   EV_CLOSE_TO_CLOCK,     // Back (or Delete) on a notification opened from a corner icon
   EV_CLOSE_TO_TIMERS,    // Back on the notifications list opened from Timer Selection
   EV_OPEN_MQTT_CONFIG,   // Configure button on the Notifications settings card
-  EV_IDLE_TIMEOUT,       // no touch for a while on the notification screens
+  EV_IDLE_TIMEOUT,       // no touch for a while on the notification or alarm setup screens
+  EV_OPEN_ALARM,         // bell button on Timer Selection
+  EV_WAKE_ALARM,         // the wake alarm is due; rings on Timer Display from any screen
   EV_CANCEL,          // touch on Timer Display (countdown or alarm)
   EV_ALARM_TIMEOUT,   // Timer Display alarm song has finished playing twice
 };

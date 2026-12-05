@@ -11,6 +11,7 @@
 - **Flip clock** with five animated themes to pick from on the device.
 - **Calendar** at a tap, and automatically every quarter hour.
 - **One-tap countdown timer** that ends with a song (if you add the optional speaker).
+- **Wake alarm** at a set time, on the days of the week you choose.
 - **Notifications** from your phone, Home Assistant or anything that speaks MQTT, shown as icons on the clock face.
 - **Dims itself at night**, and keeps time over WiFi.
 
@@ -94,9 +95,10 @@ The clock works fine without a speaker. Adding one lets the timer end with a son
 | Notifications | tap a row to read it; arrows: pages; Back: where you came from (marks the ones you saw as read) |
 | Notification | Delete removes it; Back: the list |
 | Calendar | any touch (or after 60 s): back to clock |
-| Timer selection | pick a time to start the countdown; X: back; gear: settings; speech bubble: notifications |
+| Timer selection | pick a time to start the countdown; X: back; gear: settings; bell: wake alarm; speech bubble: notifications |
+| Wake alarm | + / - (hold to repeat): set the time; AM/PM (12 h mode); ON/OFF; day buttons: which days it rings; X: back |
 | Countdown | cancel to return to the clock |
-| Alarm | touch to stop; otherwise it plays the song twice, then returns to the clock |
+| Alarm | touch to stop; otherwise it plays the song twice, then returns to the clock. The wake alarm rings the same way from any screen, ending a running countdown |
 
 Settings (gear icon on the timer selection screen) cover theme, day/night brightness and night hours, alarm volume and song, 12/24 h, DST, timezone, WiFi and notifications. Picking a theme and pressing Apply restarts the clock.
 

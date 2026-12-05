@@ -17,6 +17,10 @@ static char g_mqtt_pass[MQTT_PASS_MAX + 1];
 #define KEY_NIGHT_BRIGHT "night_br"
 #define KEY_VOLUME "volume"
 #define KEY_ALARM_SONG "alarm_song"
+#define KEY_ALARM_ON "alarm_on"
+#define KEY_ALARM_HOUR "alarm_hour"
+#define KEY_ALARM_MIN "alarm_min"
+#define KEY_ALARM_DAYS "alarm_days"
 #define KEY_NIGHT_START "night_st"
 #define KEY_NIGHT_END "night_end"
 #define KEY_USE_24H "use_24h"
@@ -95,6 +99,10 @@ void settings_load(void) {
   s.night_bright = (uint8_t)clamp(prefs.getUChar(KEY_NIGHT_BRIGHT, def.night_bright), BRIGHT_MIN, BRIGHT_MAX);
   s.volume = (uint8_t)clamp(prefs.getUChar(KEY_VOLUME, def.volume), VOLUME_MIN, VOLUME_MAX);
   s.alarm_song = (uint8_t)clamp(prefs.getUChar(KEY_ALARM_SONG, def.alarm_song), 0, SONG_COUNT - 1);
+  s.alarm_on = prefs.getBool(KEY_ALARM_ON, def.alarm_on);
+  s.alarm_hour = (uint8_t)clamp(prefs.getUChar(KEY_ALARM_HOUR, def.alarm_hour), 0, 23);
+  s.alarm_min = (uint8_t)clamp(prefs.getUChar(KEY_ALARM_MIN, def.alarm_min), 0, 59);
+  s.alarm_days = (uint8_t)(prefs.getUChar(KEY_ALARM_DAYS, def.alarm_days) & ALARM_ALL_DAYS);
   s.night_start = (uint8_t)clamp(prefs.getUChar(KEY_NIGHT_START, def.night_start), NIGHT_HOUR_MIN, NIGHT_HOUR_MAX);
   s.night_end = (uint8_t)clamp(prefs.getUChar(KEY_NIGHT_END, def.night_end), NIGHT_HOUR_MIN, NIGHT_HOUR_MAX);
   s.use_24h = prefs.getBool(KEY_USE_24H, def.use_24h);
@@ -135,6 +143,16 @@ void settings_set_volume(int pct) {
 
 void settings_set_alarm_song(int index) {
   set_u8(g_settings.alarm_song, KEY_ALARM_SONG, index, 0, SONG_COUNT - 1);
+}
+
+void settings_set_wake_alarm(bool on, int hour, int min, int days) {
+  if (on != g_settings.alarm_on) {
+    g_settings.alarm_on = on;
+    store_bool(KEY_ALARM_ON, on);
+  }
+  set_u8(g_settings.alarm_hour, KEY_ALARM_HOUR, hour, 0, 23);
+  set_u8(g_settings.alarm_min, KEY_ALARM_MIN, min, 0, 59);
+  set_u8(g_settings.alarm_days, KEY_ALARM_DAYS, days & ALARM_ALL_DAYS, 0, ALARM_ALL_DAYS);
 }
 
 void settings_set_night_start(int hour) {

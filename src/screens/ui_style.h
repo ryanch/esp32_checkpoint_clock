@@ -34,6 +34,9 @@ lv_obj_t *ui_x_button(lv_obj_t *parent, lv_event_cb_t on_click);
 lv_obj_t *ui_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click,
                          bool right = false);
 
+// The same button centred along the bottom edge.
+lv_obj_t *ui_bottom_icon_button(lv_obj_t *parent, const lv_img_dsc_t *icon, lv_event_cb_t on_click);
+
 // A flip-card button showing an up or down triangle.
 lv_obj_t *ui_arrow_button(lv_obj_t *parent, lv_coord_t w, lv_coord_t h, bool up,
                           lv_event_cb_t on_click, void *user_data);
