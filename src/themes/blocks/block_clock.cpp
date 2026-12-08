@@ -6,11 +6,8 @@
 // rows. Falling pieces, rain blocks and knock-out fragments move in pixels and are drawn
 // in front. Each face keeps its own state, so several screens can have one.
 //
-// Piece placement is derived from SmallOLED-PCMonitor by Keralots, via TechTalkies'
-// Retro-Game-Clock: for a random piece every rotation and column is scored on the
-// resulting stack and the best wins.
-// https://github.com/Keralots/SmallOLED-PCMonitor
-// https://github.com/TechTalkies/Retro-Game-Clock
+// Piece placement: of all rotations and columns, a piece takes the one that covers the
+// fewest empty cells, and among those the one where its cells sit lowest.
 #include "block_clock.h"
 
 #include <stdlib.h>
@@ -45,13 +42,6 @@
 #define FLASH_TICKS 8        // full rows flash this long before clearing
 #define FRAG_GRAVITY 1.2f    // px per tick^2
 #define HITTER_REACH 8       // columns the hitter may move after knocking out a character
-
-// Placement AI score weights (see score_drop).
-#define W_LINES 1000  // per cleared row
-#define W_DEPTH 24    // per row deeper the piece lands
-#define W_HOLES 60    // per empty cell under a filled one
-#define W_BUMPS 4     // per row of height difference between neighbouring columns
-#define W_MAX_H 6     // per row of the tallest column
 
 #define SETTLED_COLOR 0xc8d0dc
 #define COLON_COLOR 0xffffff
@@ -295,39 +285,31 @@ static int remove_full_rows(bool w[WELL_ROWS][COLS]) {
   return removed;
 }
 
-// Index of the topmost filled row in column x (WELL_ROWS if empty).
-static int column_top(const bool w[WELL_ROWS][COLS], int x) {
-  int top = 0;
-  while (top < WELL_ROWS && !w[top][x]) top++;
-  return top;
-}
-
-static int score_drop(const bool well[WELL_ROWS][COLS], const shape &s, int col, int row) {
+// Empty well cells that would be left underneath the piece if it came to rest here.
+static int covered_gaps(const bool well[WELL_ROWS][COLS], const shape &s, int col, int row) {
   bool w[WELL_ROWS][COLS];
   memcpy(w, well, sizeof w);
   place(w, s, col, row);
-  int lines = remove_full_rows(w);
-  int holes = 0, max_h = 0, bumps = 0, prev_h = 0;
-  for (int x = 0; x < COLS; x++) {
-    int top = column_top(w, x);
-    int h = WELL_ROWS - top;
-    if (h > max_h) max_h = h;
-    if (x > 0) bumps += abs(h - prev_h);
-    prev_h = h;
-    for (int y = top + 1; y < WELL_ROWS; y++)
-      if (!w[y][x]) holes++;
+  int gaps = 0;
+  for (int i = 0; i < s.n; i++) {
+    const int x = col + s.cell[i][0];
+    for (int y = row + s.cell[i][1] - WELL_TOP + 1; y < WELL_ROWS && !w[y][x]; y++) gaps++;
   }
-  // Rewards landing low (filling the bottom rows towards a clear); penalises holes,
-  // a ragged surface and height.
-  const int depth = row + s.h - WELL_TOP;
-  return lines * W_LINES + depth * W_DEPTH - holes * W_HOLES - bumps * W_BUMPS - max_h * W_MAX_H;
+  return gaps;
+}
+
+// Sum of the grid rows of the piece's cells: larger means the piece sits lower.
+static int cell_depth(const shape &s, int row) {
+  int depth = 0;
+  for (int i = 0; i < s.n; i++) depth += row + s.cell[i][1];
+  return depth;
 }
 
 // Picks the best column (and rotation, unless `fixed_rot` >= 0) for `type`, limited to
 // columns col_min..col_max. Returns false if nothing fits.
 static bool choose_drop(const block_clock *tc, int type, int fixed_rot, int col_min, int col_max,
                         int *rot, int *col, int *row) {
-  int best = -1000000, ties = 0;
+  int best_gaps = 0, best_depth = 0, ties = 0;
   if (col_min < 0) col_min = 0;
   for (int r = 0; r < 4; r++) {
     if (fixed_rot >= 0 && r != fixed_rot) continue;
@@ -335,12 +317,14 @@ static bool choose_drop(const block_clock *tc, int type, int fixed_rot, int col_
     for (int c = col_min; c <= col_max && c + s.w <= COLS; c++) {
       int land = drop_row(tc->well, s, c);
       if (land < 0) continue;
-      int score = score_drop(tc->well, s, c, land);
+      const int gaps = covered_gaps(tc->well, s, c, land), depth = cell_depth(s, land);
+      const bool better = !ties || gaps < best_gaps || (gaps == best_gaps && depth > best_depth);
       // Random tie-break: the n-th equal candidate replaces the pick with chance 1/n.
-      if (score > best) {
-        best = score;
+      if (better) {
+        best_gaps = gaps;
+        best_depth = depth;
         ties = 1;
-      } else if (score < best || rand() % ++ties != 0) {
+      } else if (gaps != best_gaps || depth != best_depth || rand() % ++ties != 0) {
         continue;
       }
       *rot = r;

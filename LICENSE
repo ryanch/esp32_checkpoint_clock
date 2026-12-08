@@ -27,6 +27,3 @@ This license covers the firmware source code and the 3D model
 own license: the Oswald font (SIL OFL, tools/fonts/OFL.txt), the Moonlight
 Sonata 3rd movement and Mozart K. 545 MIDI sources (CC BY-SA, credited in their
 generated files), and the notification icons (tools/notify_icons/LICENSE.txt).
-
-Portions of src/themes/blocks/ are derived from SmallOLED-PCMonitor by Keralots
-(via Retro-Game-Clock by TechTalkies) and are not covered by this MIT license.

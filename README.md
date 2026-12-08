@@ -65,7 +65,7 @@ Settings (gear icon on the timer selection screen) cover theme, day/night bright
 
 ## License and credits
 
-The code and the 3D model are **[MIT licensed](LICENSE)** (except portions of the Blocks theme, see the license file), so do what you like with them. Pull requests and Printables remixes are welcome.
+The code and the 3D model are **[MIT licensed](LICENSE)**, so do what you like with them. Pull requests and Printables remixes are welcome.
 
 - Inspired by [Retro Game Clock](https://github.com/TechTalkies/Retro-Game-Clock) by TechTalkies, itself based on [SmallOLED-PCMonitor](https://github.com/Keralots/SmallOLED-PCMonitor) by Keralots, and uses some of its code.
 - Started from the [WT32-SC01-PLUS-PLATFORMIO](https://github.com/fritsjan/WT32-SC01-PLUS-PLATFORMIO) template project, which provided the working PlatformIO + LovyanGFX + LVGL setup for this display.
