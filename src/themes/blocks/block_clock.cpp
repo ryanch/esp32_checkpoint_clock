@@ -6,8 +6,11 @@
 // rows. Falling pieces, rain blocks and knock-out fragments move in pixels and are drawn
 // in front. Each face keeps its own state, so several screens can have one.
 //
-// Piece placement follows TechTalkies' Retro-Game-Clock: for a random
-// piece every rotation and column is scored on the resulting stack and the best wins.
+// Piece placement is derived from SmallOLED-PCMonitor by Keralots, via TechTalkies'
+// Retro-Game-Clock: for a random piece every rotation and column is scored on the
+// resulting stack and the best wins.
+// https://github.com/Keralots/SmallOLED-PCMonitor
+// https://github.com/TechTalkies/Retro-Game-Clock
 #include "block_clock.h"
 
 #include <stdlib.h>
